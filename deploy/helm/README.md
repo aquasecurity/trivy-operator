@@ -26,7 +26,7 @@ Keeps security report resources updated
 | global | object | `{"image":{"registry":""}}` | global values provide a centralized configuration for 'image.registry', reducing the potential for errors. If left blank, the chart will default to the individually set 'image.registry' values |
 | hostAliases | list | `[]` | hostAliases for `deployment` (TrivyOperator) and `statefulset` (TrivyServer) |
 | image.pullPolicy | string | `"IfNotPresent"` | pullPolicy set the operator pullPolicy |
-| image.pullSecrets | list | `[]` | pullSecrets set the operator pullSecrets |
+| image.pullSecrets | list | `[]` | Image pull secrets for the operator. Use a list of objects with a `name` field, e.g. `[{name: reg-secret}]`. |
 | image.registry | string | `"mirror.gcr.io"` |  |
 | image.repository | string | `"aquasec/trivy-operator"` |  |
 | image.tag | string | `""` | tag is an override of the image tag, which is by default set by the appVersion field in Chart.yaml. |
@@ -226,4 +226,3 @@ Keeps security report resources updated
 | volumeMounts[0].readOnly | bool | `false` |  |
 | volumes[0].emptyDir | object | `{}` |  |
 | volumes[0].name | string | `"cache-policies"` |  |
-

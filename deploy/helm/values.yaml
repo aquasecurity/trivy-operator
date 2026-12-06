@@ -352,6 +352,10 @@ trivyOperator:
   excludeImages: ""
 
 trivy:
+  # -- Kubernetes emptyDir settings for the scan job's /tmp volume
+  scanJobTmpEmptyDir: {}
+  # -- Kubernetes emptyDir settings for the volume shared with the scan result collector
+  scanJobResultEmptyDir: {}
   # -- createConfig indicates whether to create config objects
   createConfig: true
   image:

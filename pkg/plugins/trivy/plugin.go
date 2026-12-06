@@ -107,6 +107,11 @@ func (p *plugin) GetScanJobSpec(ctx trivyoperator.PluginContext, workload client
 		return corev1.PodSpec{}, nil, err
 	}
 
+	err = config.configureScratchVolumes(&podSpec)
+	if err != nil {
+		return corev1.PodSpec{}, nil, err
+	}
+
 	// add image pull secret to be used when pulling trivy image fom private registry
 	podSpec.ImagePullSecrets = config.GetImagePullSecret()
 	return podSpec, secrets, nil

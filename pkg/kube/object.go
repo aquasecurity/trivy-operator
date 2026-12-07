@@ -16,6 +16,7 @@ import (
 	networkingv1 "k8s.io/api/networking/v1"
 	rbacv1 "k8s.io/api/rbac/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation"
@@ -658,6 +659,11 @@ func (o *ObjectResolver) IsActiveReplicaSet(ctx context.Context, workloadObj cli
 			Namespace: workloadObj.GetNamespace(),
 			Name:      controller.Name,
 		}, deploymentObject)
+
+		// Skip ReplicaSets whose owning Deployment no longer exists
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}
@@ -679,6 +685,10 @@ func (o *ObjectResolver) IsActiveReplicationController(ctx context.Context, work
 			Name:      controller.Name,
 		}, deploymentConfigObj)
 
+		// Skip ReplicationControllers whose owning DeploymentConfig no longer exists
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
 		if err != nil {
 			return false, err
 		}

@@ -1274,10 +1274,46 @@ func TestObjectResolver_IsActiveReplicaSet(t *testing.T) {
 			},
 		},
 	}
+	orphanedNginxReplicaSet := &appsv1.ReplicaSet{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "apps/v1",
+			Kind:       "ReplicaSet",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Namespace: corev1.NamespaceDefault,
+			Name:      "nginx-orphaned",
+			Labels: map[string]string{
+				"app": "nginx",
+			},
+			Annotations: map[string]string{
+				"deployment.kubernetes.io/revision": "1",
+			},
+			UID: "0eed5ccf-4518-4ae7-933e-cafded6cf357",
+			OwnerReferences: []metav1.OwnerReference{
+				{
+					APIVersion:         "apps/v1",
+					Kind:               "Deployment",
+					Name:               "nginx-deleted",
+					UID:                "734c1370-2281-4946-9b5f-940b33f3e4b9",
+					Controller:         ptr.To[bool](true),
+					BlockOwnerDeletion: ptr.To[bool](true),
+				},
+			},
+		},
+		Spec: appsv1.ReplicaSetSpec{
+			Replicas: ptr.To[int32](1),
+			Selector: &metav1.LabelSelector{
+				MatchLabels: map[string]string{
+					"app": "nginx",
+				},
+			},
+		},
+	}
 	testClient := fake.NewClientBuilder().WithScheme(trivyoperator.NewScheme()).WithObjects(
 		nginxDeploy,
 		nginxReplicaSet,
 		notActiveNginxReplicaSet,
+		orphanedNginxReplicaSet,
 	).Build()
 	testCases := []struct {
 		name     string
@@ -1298,6 +1334,11 @@ func TestObjectResolver_IsActiveReplicaSet(t *testing.T) {
 			name:     "standAloneReplicaset",
 			resource: standAloneNginxReplicaSet,
 			result:   true,
+		},
+		{
+			name:     "orphanedReplicaset",
+			resource: orphanedNginxReplicaSet,
+			result:   false,
 		},
 	}
 	for _, tc := range testCases {
@@ -1506,10 +1547,37 @@ func TestObjectResolver_IsActiveReplicationController(t *testing.T) {
 		},
 		Status: corev1.ReplicationControllerStatus{},
 	}
+	orphanedbusyboxReplicaController := &corev1.ReplicationController{
+		TypeMeta: metav1.TypeMeta{
+			Kind:       "ReplicationController",
+			APIVersion: "v1",
+		},
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "busybox-orphaned",
+			Namespace: "test",
+			UID:       "69f2c92a-3032-4b7a-ba60-63be0bffdbe6",
+			Labels:    map[string]string{"openshift.io/deployment-config.name": "busybox-deleted"},
+			Annotations: map[string]string{
+				"openshift.io/deployment-config.latest-version": "3",
+			},
+			OwnerReferences: []metav1.OwnerReference{{
+				APIVersion:         "apps.openshift.io/v1",
+				Kind:               "DeploymentConfig",
+				Name:               "busybox-deleted",
+				UID:                "3767b9a7-c2ad-4a3e-a115-b72edda9084c",
+				Controller:         ptr.To[bool](true),
+				BlockOwnerDeletion: ptr.To[bool](true)},
+			},
+		},
+		Spec: corev1.ReplicationControllerSpec{
+			Replicas: ptr.To[int32](1),
+		},
+	}
 	testClient := fake.NewClientBuilder().WithScheme(trivyoperator.NewScheme()).WithObjects(
 		busyboxDeploymentConfig,
 		busyboxReplicaController,
 		notActivebusyboxReplicaController,
+		orphanedbusyboxReplicaController,
 	).Build()
 	tests := []struct {
 		name     string
@@ -1530,6 +1598,11 @@ func TestObjectResolver_IsActiveReplicationController(t *testing.T) {
 			name:     "Standalone replication controller",
 			resource: standalonebusyboxReplicaController,
 			result:   true,
+		},
+		{
+			name:     "Orphaned replication controller",
+			resource: orphanedbusyboxReplicaController,
+			result:   false,
 		},
 	}
 	for _, tc := range tests {

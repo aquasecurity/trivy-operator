@@ -5,16 +5,16 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  name: trivy-operator-trivy-config
+  namespace: {{ include "trivy-operator.namespace" $ }}
+  labels: {{- include "trivy-operator.labels" $ | nindent 4 }}
+data:
   {{- with .Values.trivy.scanJobTmpEmptyDir }}
   trivy.scanJobTmpEmptyDir: {{ . | toJson | quote }}
   {{- end }}
   {{- with .Values.trivy.scanJobResultEmptyDir }}
   trivy.scanJobResultEmptyDir: {{ . | toJson | quote }}
   {{- end }}
-  name: trivy-operator-trivy-config
-  namespace: {{ include "trivy-operator.namespace" $ }}
-  labels: {{- include "trivy-operator.labels" $ | nindent 4 }}
-data:
   trivy.repository: "{{ required ".Values.trivy.image.registry is required" ( include "global.imageRegistry" . | default .Values.trivy.image.registry ) }}/{{ required ".Values.trivy.image.repository is required" .Values.trivy.image.repository }}"
   trivy.tag: {{ required ".Values.trivy.image.tag is required" .Values.trivy.image.tag | quote }}
   {{- with .Values.trivy.image.imagePullSecret }}

@@ -17,3 +17,12 @@ report:
   scanner:
     name: Trivy
     vendor: Aqua Security
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trivy-operator-trivy-config
+  namespace: trivy-system
+data:
+  trivy.scanJobTmpEmptyDir: '{"medium":"Memory"}'
+  trivy.scanJobResultEmptyDir: '{"sizeLimit":"16Mi"}'

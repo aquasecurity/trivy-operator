@@ -8,6 +8,8 @@ commands:
       --set="trivyOperator.additionalReportLabels=myname=test"
       --set="operator.sbomGenerationEnabled=true"
       --set="trivyOperator.reportResourceLabels=team"
+      --set="trivy.scanJobTmpEmptyDir.medium=Memory"
+      --set="trivy.scanJobResultEmptyDir.sizeLimit=16Mi"
 testDirs:
   - tests/e2e/image-mode
 timeout: 240

@@ -210,7 +210,7 @@ image:
   tag: ""
   # -- pullPolicy set the operator pullPolicy
   pullPolicy: IfNotPresent
-  # -- pullSecrets set the operator pullSecrets
+  # -- Image pull secrets for the operator. Use a list of objects with a `name` field, e.g. `[{name: reg-secret}]`.
   pullSecrets: []
 
 # -- service only expose a metrics endpoint for prometheus to scrape,

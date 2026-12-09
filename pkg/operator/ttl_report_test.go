@@ -24,6 +24,40 @@ const (
 	ns      = "default"
 )
 
+func TestDeleteSbomReportMarkedForImmediateDeletion(t *testing.T) {
+	clock := ext.NewSystemClock()
+	scheme := trivyoperator.NewScheme()
+	config, err := etc.GetOperatorConfig()
+	require.NoError(t, err)
+
+	sbom := v1alpha1.SbomReport{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "aquasecurity.github.io/v1alpha1",
+			Kind:       "SbomReport",
+		},
+	}
+	sbom.Name = "sbom"
+	sbom.Namespace = ns
+	sbom.CreationTimestamp.Time = clock.Now().Add(-time.Minute)
+	sbom.Annotations = map[string]string{
+		v1alpha1.TTLReportAnnotation: time.Duration(0).String(),
+	}
+
+	instance := operator.TTLReportReconciler{
+		Logger: log.Log.WithName("testing"),
+		Config: config,
+		Clock:  clock,
+		Client: fake.NewClientBuilder().WithScheme(scheme).WithObjects(&sbom).Build(),
+	}
+
+	nsName := types.NamespacedName{Namespace: ns, Name: sbom.Name}
+	_, err = instance.DeleteReportIfExpired(t.Context(), nsName, &v1alpha1.SbomReport{})
+	require.NoError(t, err)
+
+	err = instance.Client.Get(t.Context(), nsName, &v1alpha1.SbomReport{})
+	require.True(t, apierrors.IsNotFound(err))
+}
+
 func TestRegenerateReportIfExpired(t *testing.T) {
 	// clock
 	clock := ext.NewSystemClock()

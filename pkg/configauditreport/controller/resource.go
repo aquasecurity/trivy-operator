@@ -32,6 +32,7 @@ import (
 	"github.com/aquasecurity/trivy-operator/pkg/policy"
 	"github.com/aquasecurity/trivy-operator/pkg/rbacassessment"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
+	"github.com/aquasecurity/trivy-operator/pkg/utils"
 	"github.com/aquasecurity/trivy/pkg/iac/scan"
 )
 
@@ -322,16 +323,21 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 			log.Error(err, "Failed to create infraAssessmentDir")
 			return ctrl.Result{}, err
 		}
-		// Extract workload kind and name from resource labels
+		// Extract workload kind, name and namespace from the resource
 		workloadKind := resource.GetObjectKind().GroupVersionKind().Kind
 		workloadName := resource.GetName()
+		// empty for cluster-scoped resources
+		workloadNamespace := resource.GetNamespace()
 
 		// Write config audit report to a file
 		configReportData, err := json.Marshal(misConfigData.configAuditReportData)
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		configReportPath := filepath.Join(configAuditDir, fmt.Sprintf("%s-%s.json", workloadKind, workloadName))
+		configReportPath, err := utils.AltReportFilePath(configAuditDir, workloadNamespace, workloadKind, workloadName, "")
+		if err != nil {
+			return ctrl.Result{}, err
+		}
 		err = os.WriteFile(configReportPath, configReportData, 0o600)
 		if err != nil {
 			return ctrl.Result{}, err
@@ -343,7 +349,10 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		infraReportPath := filepath.Join(infraAssessmentDir, fmt.Sprintf("%s-%s.json", workloadKind, workloadName))
+		infraReportPath, err := utils.AltReportFilePath(infraAssessmentDir, workloadNamespace, workloadKind, workloadName, "")
+		if err != nil {
+			return ctrl.Result{}, err
+		}
 		err = os.WriteFile(infraReportPath, infraReportData, 0o600)
 		if err != nil {
 			return ctrl.Result{}, err
@@ -355,7 +364,10 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		rbacReportPath := filepath.Join(rbacAssessmentDir, fmt.Sprintf("%s-%s.json", workloadKind, workloadName))
+		rbacReportPath, err := utils.AltReportFilePath(rbacAssessmentDir, workloadNamespace, workloadKind, workloadName, "")
+		if err != nil {
+			return ctrl.Result{}, err
+		}
 		err = os.WriteFile(rbacReportPath, rbacReportData, 0o600)
 		if err != nil {
 			return ctrl.Result{}, err

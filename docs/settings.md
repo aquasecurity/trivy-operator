@@ -78,6 +78,19 @@ configuration settings for common use cases. For example, switch Trivy from [Sta
 |`alternateReportStorage.podSecurityContext.fsGroup`| `10000` | Defines a UNIX group ID that Kubernetes will use to change the ownership of any mounted volumes so that files created by the container (persistent volume) are accessible to processes running under that group.|
 
 !!! note
+    With `alternateReportStorage` enabled, a report for a namespaced resource is written to
+    `<report type dir>/<namespace>/<Kind>-<name>[-<container>].json`, for example
+    `vulnerability_reports/default/ReplicaSet-nginx-6d9676f5c4-nginx.json`. The namespace directory follows the
+    scanned resource, so reports of cluster-scoped resources are written to
+    `<report type dir>/<Kind>-<name>[-<container>].json`.
+    Earlier versions wrote namespaced reports without the namespace directory, so same-named resources in
+    different namespaces overwrote each other. Those older files are not removed on upgrade. In
+    `vulnerability_reports`, `secret_reports` and `sbom_reports`, every `.json` file directly in the directory
+    is such a leftover and can be deleted. In `config_audit_reports`, `infra_assessment_reports` and
+    `rbac_assessment_reports`, top-level files are reports of cluster-scoped resources or leftovers; in
+    `cluster_sbom_reports`, they are cluster (KBOM) reports or leftovers.
+
+!!! note
     For parameters that use time values, such as `ScanJobTTL`, valid time units are "ns", "us" (or "µs"), "ms", "s", "m", and "h".
 
 !!! tip

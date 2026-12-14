@@ -79,16 +79,36 @@ configuration settings for common use cases. For example, switch Trivy from [Sta
 
 !!! note
     With `alternateReportStorage` enabled, a report for a namespaced resource is written to
-    `<report type dir>/<namespace>/<Kind>-<name>[-<container>].json`, for example
-    `vulnerability_reports/default/ReplicaSet-nginx-6d9676f5c4-nginx.json`. The namespace directory follows the
+    `<report type dir>/<namespace>/<Kind>-<name>[_<container>].json`, for example
+    `vulnerability_reports/default/ReplicaSet-nginx-6d9676f5c4_nginx.json`. The namespace directory follows the
     scanned resource, so reports of cluster-scoped resources are written to
-    `<report type dir>/<Kind>-<name>[-<container>].json`.
-    Earlier versions wrote namespaced reports without the namespace directory, so same-named resources in
-    different namespaces overwrote each other. Those older files are not removed on upgrade. In
-    `vulnerability_reports`, `secret_reports` and `sbom_reports`, every `.json` file directly in the directory
-    is such a leftover and can be deleted. In `config_audit_reports`, `infra_assessment_reports` and
-    `rbac_assessment_reports`, top-level files are reports of cluster-scoped resources or leftovers; in
-    `cluster_sbom_reports`, they are cluster (KBOM) reports or leftovers.
+    `<report type dir>/<Kind>-<name>[_<container>].json`. `_` separates the container because it cannot occur in
+    workload or container names. Files are written atomically (to a temporary file, then renamed).
+
+    Earlier versions wrote all reports as `<Kind>-<name>[-<container>].json` directly in the report type directory,
+    so same-named resources in different namespaces overwrote each other. Those files are not removed on upgrade:
+    in `vulnerability_reports`, `secret_reports` and `sbom_reports`, every `.json` file directly in the directory
+    is such a leftover; in `config_audit_reports`, `infra_assessment_reports` and `rbac_assessment_reports`, top-level
+    files of namespaced kinds are; and `cluster_compliance_report/-<name>.json` is. Every workload is scanned once
+    after the upgrade, because no report exists under the new names yet.
+
+!!! note
+    With `alternateReportStorage` enabled, the vulnerability, exposed secret and compliance controllers work from
+    the report files:
+
+    - A workload is scanned again only when a report file is missing or unreadable, was written for another pod
+      spec, or is older than `scannerReportTTL`. Expired files are not deleted; the workload is requeued and
+      rescanned when its oldest report expires.
+    - When a workload or a resource scanned for misconfigurations is deleted, its report files are deleted when
+      the operator sees the delete event (every delete event is handled in this mode). Files of resources deleted
+      while the operator was not running are not removed, nor are temporary `.<name>.tmp-*` files left by a killed
+      write.
+    - Cluster compliance reports are computed from the config audit, RBAC and infra assessment report files, like
+      the CRs they replace (no cluster config audit reports). The full report is written to
+      `cluster_compliance_report/ClusterComplianceReport-<name>.json`; the `ClusterComplianceReport` status keeps
+      the summary, the summary report and the update time, but not the detail report.
+    - Config audit, RBAC and infra assessments are still evaluated on every reconcile: their report files hold no
+      labels to compare.
 
 !!! note
     For parameters that use time values, such as `ScanJobTTL`, valid time units are "ns", "us" (or "µs"), "ms", "s", "m", and "h".

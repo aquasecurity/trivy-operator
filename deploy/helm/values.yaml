@@ -111,6 +111,8 @@ operator:
   batchDeleteLimit: 10
   # -- vulnerabilityScannerScanOnlyCurrentRevisions the flag to only create vulnerability scans on the current revision of a deployment.
   vulnerabilityScannerScanOnlyCurrentRevisions: true
+  # -- vulnerabilityScannerInjectedImagesEnabled scans images added or replaced by admission controllers.
+  vulnerabilityScannerInjectedImagesEnabled: true
   # -- configAuditScannerScanOnlyCurrentRevisions the flag to only create config audit scans on the current revision of a deployment.
   configAuditScannerScanOnlyCurrentRevisions: true
   # -- batchDeleteDelay the duration to wait before deleting another batch of config audit reports.

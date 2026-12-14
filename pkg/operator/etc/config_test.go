@@ -2,6 +2,7 @@ package etc_test
 
 import (
 	"net/http"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -44,6 +45,20 @@ func TestOperator_GetTargetNamespaces(t *testing.T) {
 			assert.Equal(t, tc.expectedTargetNamespaces, tc.operator.GetTargetNamespaces())
 		})
 	}
+}
+
+func TestInjectedImagesEnabledConfig(t *testing.T) {
+	const key = "OPERATOR_VULNERABILITY_SCANNER_INJECTED_IMAGES_ENABLED"
+	t.Setenv(key, "")
+	require.NoError(t, os.Unsetenv(key))
+	config, err := etc.GetOperatorConfig()
+	require.NoError(t, err)
+	require.True(t, config.VulnerabilityScannerInjectedImagesEnabled)
+
+	t.Setenv(key, "false")
+	config, err = etc.GetOperatorConfig()
+	require.NoError(t, err)
+	require.False(t, config.VulnerabilityScannerInjectedImagesEnabled)
 }
 
 func TestOperator_ResolveInstallMode(t *testing.T) {

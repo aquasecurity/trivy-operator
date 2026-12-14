@@ -114,15 +114,16 @@ var _ = BeforeSuite(func() {
 	Expect(err).ToNot(HaveOccurred())
 
 	config := etc.Config{
-		Namespace:                     "default",
-		TargetNamespaces:              "default",
-		VulnerabilityScannerEnabled:   true,
-		ExposedSecretScannerEnabled:   true,
-		ConcurrentScanJobsLimit:       10,
-		RbacAssessmentScannerEnabled:  true,
-		InfraAssessmentScannerEnabled: true,
-		ClusterComplianceEnabled:      true,
-		InvokeClusterComplianceOnce:   true,
+		Namespace:                   "default",
+		TargetNamespaces:            "default",
+		VulnerabilityScannerEnabled: true,
+		VulnerabilityScannerInjectedImagesEnabled: true,
+		ExposedSecretScannerEnabled:               true,
+		ConcurrentScanJobsLimit:                   30,
+		RbacAssessmentScannerEnabled:              true,
+		InfraAssessmentScannerEnabled:             true,
+		ClusterComplianceEnabled:                  true,
+		InvokeClusterComplianceOnce:               true,
 	}
 
 	trivyOperatorConfig := trivyoperator.GetDefaultConfig()
@@ -165,8 +166,7 @@ var _ = BeforeSuite(func() {
 		VulnerabilityReadWriter: vulnerabilityreport.NewReadWriter(&objectResolver),
 		ExposedSecretReadWriter: exposedsecretreport.NewReadWriter(&objectResolver),
 		SubmitScanJobChan:       make(chan controller.ScanJobRequest, config.ConcurrentScanJobsLimit),
-		ResultScanJobChan:       make(chan controller.ScanJobResult, config.ConcurrentScanJobsLimit),
-	}).SetupWithManager(k8sManager)
+	}).SetupWithContext(ctx, k8sManager)
 	Expect(err).ToNot(HaveOccurred())
 
 	buildInfo := trivyoperator.BuildInfo{

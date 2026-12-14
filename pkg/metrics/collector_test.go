@@ -43,6 +43,37 @@ var _ = Describe("ResourcesMetricsCollector", func() {
 		})
 	}
 
+	Context("Supplemental VulnerabilityReport", func() {
+		BeforeEach(func() {
+			report := &v1alpha1.VulnerabilityReport{}
+			report.Namespace = "default"
+			report.Name = "injected-image-id"
+			report.Labels = labels.Set{
+				trivyoperator.LabelResourceKind:  "ReplicaSet",
+				trivyoperator.LabelResourceName:  "app-revision",
+				trivyoperator.LabelContainerName: "proxy",
+			}
+			report.Report.Registry.Server = "registry.example"
+			report.Report.Artifact.Repository = "proxy"
+			report.Report.Artifact.Tag = "v1"
+			report.Report.Summary.CriticalCount = 2
+			client.WithRuntimeObjects(report)
+		})
+
+		It("emits the report name and workload, container, and image labels", func() {
+			const expected = `
+		# HELP trivy_image_vulnerabilities Number of container image vulnerabilities
+		# TYPE trivy_image_vulnerabilities gauge
+		trivy_image_vulnerabilities{container_name="proxy",image_digest="",image_registry="registry.example",image_repository="proxy",image_tag="v1",name="injected-image-id",namespace="default",resource_kind="ReplicaSet",resource_name="app-revision",severity="Critical"} 2
+		trivy_image_vulnerabilities{container_name="proxy",image_digest="",image_registry="registry.example",image_repository="proxy",image_tag="v1",name="injected-image-id",namespace="default",resource_kind="ReplicaSet",resource_name="app-revision",severity="High"} 0
+		trivy_image_vulnerabilities{container_name="proxy",image_digest="",image_registry="registry.example",image_repository="proxy",image_tag="v1",name="injected-image-id",namespace="default",resource_kind="ReplicaSet",resource_name="app-revision",severity="Low"} 0
+		trivy_image_vulnerabilities{container_name="proxy",image_digest="",image_registry="registry.example",image_repository="proxy",image_tag="v1",name="injected-image-id",namespace="default",resource_kind="ReplicaSet",resource_name="app-revision",severity="Medium"} 0
+		trivy_image_vulnerabilities{container_name="proxy",image_digest="",image_registry="registry.example",image_repository="proxy",image_tag="v1",name="injected-image-id",namespace="default",resource_kind="ReplicaSet",resource_name="app-revision",severity="Unknown"} 0
+		`
+			Expect(testutil.CollectAndCompare(collector, strings.NewReader(expected), "trivy_image_vulnerabilities")).To(Succeed())
+		})
+	})
+
 	Context("VulnerabilityReport", func() {
 		BeforeEach(func() {
 			vr1 := &v1alpha1.VulnerabilityReport{}

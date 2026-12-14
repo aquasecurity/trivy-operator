@@ -1,18 +1,56 @@
 package controller
 
 import (
+	"context"
+	"errors"
 	"testing"
 
+	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/aquasecurity/trivy-operator/pkg/apis/aquasecurity/v1alpha1"
+	"github.com/aquasecurity/trivy-operator/pkg/kube"
 	"github.com/aquasecurity/trivy-operator/pkg/operator/etc"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
 	"github.com/aquasecurity/trivy/pkg/iac/scan"
 	"github.com/aquasecurity/trivy/pkg/iac/types"
 )
+
+type scopeRecordingClient struct {
+	client.Client
+	lookups []client.ObjectKey
+}
+
+func (c *scopeRecordingClient) Get(_ context.Context, key client.ObjectKey, _ client.Object, _ ...client.GetOption) error {
+	c.lookups = append(c.lookups, key)
+	return errors.New("scope test lookup")
+}
+
+func TestResourceReconcileRespectsNamespaceScope(t *testing.T) {
+	c := &scopeRecordingClient{Client: fake.NewClientBuilder().Build()}
+	r := &ResourceController{
+		Logger: logr.Discard(), Config: etc.Config{Namespace: "operator", TargetNamespaces: "ingress,egress"},
+		ObjectResolver: kube.NewObjectResolver(c, nil),
+	}
+	reconcile := r.reconcileResource(kube.KindPod)
+	for _, namespace := range []string{"operator", "unrelated"} {
+		_, err := reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKey{Namespace: namespace, Name: "app"}})
+		require.NoError(t, err)
+	}
+	require.Empty(t, c.lookups)
+	for _, namespace := range []string{"ingress", "egress"} {
+		_, err := reconcile(t.Context(), ctrl.Request{NamespacedName: client.ObjectKey{Namespace: namespace, Name: "app"}})
+		require.ErrorContains(t, err, "scope test lookup")
+	}
+	_, err := r.reconcileResource(kube.KindClusterRole)(t.Context(), ctrl.Request{NamespacedName: client.ObjectKey{Name: "role"}})
+	require.ErrorContains(t, err, "scope test lookup")
+	require.Len(t, c.lookups, 3)
+}
 
 const messageKSV048 = "ClusterRole 'system:controller:replicaset-controller' should not have access to resources ['pods', 'deployments', 'jobs', 'cronjobs', 'statefulsets', 'daemonsets', 'replicasets'ß, 'replicationcontrollers'] for verbs ['create', 'update', 'patch', 'delete', 'deletecollection', 'impersonate', '*']"
 

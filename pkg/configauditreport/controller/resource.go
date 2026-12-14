@@ -15,10 +15,12 @@ import (
 	rbacv1 "k8s.io/api/rbac/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	k8s_predicate "sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -152,18 +154,29 @@ func (r *ResourceController) buildControlMgr(mgr ctrl.Manager, configResource ku
 	return ctrl.NewControllerManagedBy(mgr).WithOptions(controller.Options{
 		CacheSyncTimeout: r.CacheSyncTimeout,
 	}).
+		WithEventFilter(installModePredicate).
 		For(configResource.ForObject, builder.WithPredicates(
 			predicate.Not(predicate.ManagedByTrivyOperator),
 			predicate.Not(predicate.IsLeaderElectionResource),
 			predicate.Not(predicate.IsBeingTerminated),
 			predicate.Not(predicate.ManagedByKubeEnforcer),
-			installModePredicate,
 		)).
 		Owns(configResource.OwnsObject)
 }
 
 func (r *ResourceController) reconcileResource(resourceKind kube.Kind) reconcile.Func {
+	installModePredicate, installModeErr := predicate.InstallModePredicate(r.Config)
 	return func(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+		if installModeErr != nil {
+			return ctrl.Result{}, installModeErr
+		}
+		// Owned report watches previously bypassed the For predicate. Guard queued requests too;
+		// the triggering event for observed out-of-scope live scans was not established.
+		if req.Namespace != "" && !installModePredicate.Generic(event.GenericEvent{Object: &metav1.PartialObjectMetadata{
+			ObjectMeta: metav1.ObjectMeta{Namespace: req.Namespace},
+		}}) {
+			return ctrl.Result{}, nil
+		}
 		log := r.Logger.WithValues("kind", resourceKind, "name", req.NamespacedName)
 
 		resourceRef := kube.ObjectRefFromKindAndObjectKey(resourceKind, req.NamespacedName)

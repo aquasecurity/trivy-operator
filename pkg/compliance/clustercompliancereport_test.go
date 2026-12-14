@@ -2,8 +2,6 @@ package compliance
 
 import (
 	"context"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -52,7 +50,7 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 		wantErr    bool
 		mgrCalled  bool
 		requeuePos bool // expect positive RequeueAfter
-		wantFile   bool // expect JSON written to AltReportDir
+		wantNoFile bool // expect no file written to AltReportDir by the reconciler
 	}
 
 	tests := []struct {
@@ -71,7 +69,7 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 				}
 				return r, types.NamespacedName{Name: "missing"}, fm, ""
 			},
-			expect: expectation{wantErr: false, mgrCalled: false, requeuePos: false, wantFile: false},
+			expect: expectation{wantErr: false, mgrCalled: false, requeuePos: false},
 		},
 		{
 			name: "not due requeues",
@@ -82,10 +80,12 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 				r := &ClusterComplianceReportReconciler{Client: c, Mgr: fm, Clock: ext.NewFixedClock(now)}
 				return r, types.NamespacedName{Name: "nsa"}, fm, ""
 			},
-			expect: expectation{wantErr: false, mgrCalled: false, requeuePos: true, wantFile: false},
+			expect: expectation{wantErr: false, mgrCalled: false, requeuePos: true},
 		},
 		{
-			name: "due with alt storage writes file",
+			// the generated report is written by Mgr (see TestGenerateComplianceReportAltStorage);
+			// the reconciler must not write the report it read before regenerating it
+			name: "due with alt storage calls mgr and writes no stale file",
 			setup: func() (*ClusterComplianceReportReconciler, types.NamespacedName, *fakeMgr, string) {
 				dir := t.TempDir()
 				cr := mkReport(10*time.Minute, 2*time.Minute, "* * * * *", v1alpha1.ReportSummary)
@@ -94,7 +94,7 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 				r := &ClusterComplianceReportReconciler{Client: c, Mgr: fm, Clock: ext.NewFixedClock(now), Config: etc.Config{AltReportStorageEnabled: true, AltReportDir: dir}}
 				return r, types.NamespacedName{Name: "nsa"}, fm, dir
 			},
-			expect: expectation{wantErr: false, mgrCalled: true, requeuePos: false, wantFile: true},
+			expect: expectation{wantErr: false, mgrCalled: true, requeuePos: false, wantNoFile: true},
 		},
 		{
 			name: "invoke once calls mgr",
@@ -105,7 +105,7 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 				r := &ClusterComplianceReportReconciler{Client: c, Mgr: fm, Clock: ext.NewFixedClock(now), Config: etc.Config{InvokeClusterComplianceOnce: true}}
 				return r, types.NamespacedName{Name: "nsa"}, fm, ""
 			},
-			expect: expectation{wantErr: false, mgrCalled: true, requeuePos: false, wantFile: false},
+			expect: expectation{wantErr: false, mgrCalled: true, requeuePos: false},
 		},
 		{
 			name: "invalid cron returns error",
@@ -136,16 +136,8 @@ func TestClusterComplianceReconciler_generateComplianceReport(t *testing.T) {
 				assert.Positive(t, int64(res.RequeueAfter))
 			}
 
-			if tt.expect.wantFile {
-				outDir := filepath.Join(dir, "cluster_compliance_report")
-				entries, readErr := os.ReadDir(outDir)
-				require.NoError(t, readErr)
-				require.Len(t, entries, 1)
-				raw, rErr := os.ReadFile(filepath.Join(outDir, entries[0].Name()))
-				require.NoError(t, rErr)
-				var decoded v1alpha1.ClusterComplianceReport
-				require.NoError(t, json.Unmarshal(raw, &decoded))
-				require.Equal(t, "nsa", decoded.Name)
+			if tt.expect.wantNoFile {
+				assert.NoDirExists(t, filepath.Join(dir, "cluster_compliance_report"))
 			}
 		})
 	}

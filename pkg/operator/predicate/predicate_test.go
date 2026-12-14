@@ -299,6 +299,37 @@ var _ = Describe("Predicate", func() {
 		})
 	})
 
+	Describe("When checking a NotBeingTerminatedOrDeleted predicate", func() {
+		instance := predicate.NotBeingTerminatedOrDeleted
+		deletionTimestamp := metav1.NewTime(time.Now())
+
+		Context("Where pod is being terminated", func() {
+			It("Should return true only for the delete event", func() {
+				obj := &corev1.Pod{
+					ObjectMeta: metav1.ObjectMeta{
+						DeletionTimestamp: &deletionTimestamp,
+					},
+				}
+
+				Expect(instance.Create(event.CreateEvent{Object: obj})).To(BeFalse())
+				Expect(instance.Update(event.UpdateEvent{ObjectNew: obj})).To(BeFalse())
+				Expect(instance.Delete(event.DeleteEvent{Object: obj})).To(BeTrue())
+				Expect(instance.Generic(event.GenericEvent{Object: obj})).To(BeFalse())
+			})
+		})
+
+		Context("Where pod is not being terminated", func() {
+			It("Should return true", func() {
+				obj := &corev1.Pod{}
+
+				Expect(instance.Create(event.CreateEvent{Object: obj})).To(BeTrue())
+				Expect(instance.Update(event.UpdateEvent{ObjectNew: obj})).To(BeTrue())
+				Expect(instance.Delete(event.DeleteEvent{Object: obj})).To(BeTrue())
+				Expect(instance.Generic(event.GenericEvent{Object: obj})).To(BeTrue())
+			})
+		})
+	})
+
 	Describe("When checking a PodBeingTerminated predicate", func() {
 		instance := predicate.IsBeingTerminated
 		deletionTimestamp := metav1.NewTime(time.Now())

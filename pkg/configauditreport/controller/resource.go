@@ -3,7 +3,9 @@ package controller
 import (
 	"context"
 	"encoding/json"
+	goerrors "errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -138,7 +140,7 @@ func (r *ResourceController) SetupWithManager(mgr ctrl.Manager) error {
 			CacheSyncTimeout: r.CacheSyncTimeout,
 		}).For(resource.ForObject, builder.WithPredicates(
 			predicate.Not(predicate.ManagedByTrivyOperator),
-			predicate.Not(predicate.IsBeingTerminated),
+			r.terminationPredicate(),
 			predicate.Not(predicate.ManagedByKubeEnforcer),
 		)).Owns(resource.OwnsObject).Complete(r.reconcileResource(resource.Kind)); err != nil {
 			return fmt.Errorf("constructing controller for %s: %w", resource.Kind, err)
@@ -156,7 +158,7 @@ func (r *ResourceController) buildControlMgr(mgr ctrl.Manager, configResource ku
 		For(configResource.ForObject, builder.WithPredicates(
 			predicate.Not(predicate.ManagedByTrivyOperator),
 			predicate.Not(predicate.IsLeaderElectionResource),
-			predicate.Not(predicate.IsBeingTerminated),
+			r.terminationPredicate(),
 			predicate.Not(predicate.ManagedByKubeEnforcer),
 			installModePredicate,
 		)).
@@ -172,6 +174,12 @@ func (r *ResourceController) reconcileResource(resourceKind kube.Kind) reconcile
 		if err != nil {
 			if errors.IsNotFound(err) {
 				log.V(1).Info("Ignoring cached resource that must have been deleted")
+				if r.Config.AltReportStorageEnabled && r.Config.AltReportDir != "" {
+					// files have no owner references, so they are not garbage collected
+					if err := removeAltReports(r.Config.AltReportDir, resourceRef); err != nil {
+						log.Error(err, "Failed to remove reports of deleted resource from alternate storage")
+					}
+				}
 				return ctrl.Result{}, nil
 			}
 			return ctrl.Result{}, fmt.Errorf("getting %s from cache: %w", resourceKind, err)
@@ -306,9 +314,9 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		// Get the report directory from the environment variable
 		reportDir := r.Config.AltReportDir
 		// Create subdirectories for each type of report
-		configAuditDir := filepath.Join(reportDir, "config_audit_reports")
-		rbacAssessmentDir := filepath.Join(reportDir, "rbac_assessment_reports")
-		infraAssessmentDir := filepath.Join(reportDir, "infra_assessment_reports")
+		configAuditDir := filepath.Join(reportDir, altConfigAuditReportsDir)
+		rbacAssessmentDir := filepath.Join(reportDir, altRbacAssessmentReportsDir)
+		infraAssessmentDir := filepath.Join(reportDir, altInfraAssessmentReportsDir)
 
 		// Ensure the directories exist
 		if err := os.MkdirAll(configAuditDir, 0o750); err != nil {
@@ -338,7 +346,7 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		err = os.WriteFile(configReportPath, configReportData, 0o600)
+		err = utils.WriteAltReportFile(configReportPath, writeBytes(configReportData))
 		if err != nil {
 			return ctrl.Result{}, err
 		}
@@ -353,7 +361,7 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		err = os.WriteFile(infraReportPath, infraReportData, 0o600)
+		err = utils.WriteAltReportFile(infraReportPath, writeBytes(infraReportData))
 		if err != nil {
 			return ctrl.Result{}, err
 		}
@@ -368,7 +376,7 @@ func (r *ResourceController) writeAlternateReports(resource client.Object, misCo
 		if err != nil {
 			return ctrl.Result{}, err
 		}
-		err = os.WriteFile(rbacReportPath, rbacReportData, 0o600)
+		err = utils.WriteAltReportFile(rbacReportPath, writeBytes(rbacReportData))
 		if err != nil {
 			return ctrl.Result{}, err
 		}
@@ -512,5 +520,43 @@ func auditConfigReportItems(car *v1alpha1.ConfigAuditReportList) func() []client
 			objlist = append(objlist, &car.Items[idx])
 		}
 		return objlist
+	}
+}
+
+// Directories of alternate report storage written by the resource controller.
+const (
+	altConfigAuditReportsDir     = "config_audit_reports"
+	altRbacAssessmentReportsDir  = "rbac_assessment_reports"
+	altInfraAssessmentReportsDir = "infra_assessment_reports"
+)
+
+// removeAltReports deletes the report files of a deleted resource from
+// alternate report storage. These files carry no metadata, but their names have
+// no container suffix, so the path identifies the resource exactly.
+func removeAltReports(altReportDir string, ref kube.ObjectRef) error {
+	var errs error
+	for _, sub := range []string{altConfigAuditReportsDir, altRbacAssessmentReportsDir, altInfraAssessmentReportsDir} {
+		path := utils.AltReportPath(filepath.Join(altReportDir, sub), ref.Namespace, string(ref.Kind), ref.Name, "")
+		if err := os.Remove(path); err != nil && !goerrors.Is(err, os.ErrNotExist) {
+			errs = goerrors.Join(errs, err)
+		}
+	}
+	return errs
+}
+
+// terminationPredicate filters out resources being terminated. With alternate
+// report storage it lets Delete events through, so that the report files of
+// deleted resources, which are not garbage collected, can be removed.
+func (r *ResourceController) terminationPredicate() k8s_predicate.Predicate {
+	if r.Config.AltReportStorageEnabled && r.Config.AltReportDir != "" {
+		return predicate.NotBeingTerminatedOrDeleted
+	}
+	return predicate.Not(predicate.IsBeingTerminated)
+}
+
+func writeBytes(data []byte) func(io.Writer) error {
+	return func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
 	}
 }

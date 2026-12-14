@@ -104,6 +104,27 @@ var IsBeingTerminated = predicate.NewPredicateFuncs(func(obj client.Object) bool
 	return obj.GetDeletionTimestamp() != nil
 })
 
+// NotBeingTerminatedOrDeleted is a predicate.Predicate that filters out
+// objects being terminated like Not(IsBeingTerminated), but lets every Delete
+// event through. The final state of a deleted object usually has a deletion
+// timestamp (graceful and foreground deletion), so Not(IsBeingTerminated) also
+// drops the Delete event, which controllers need to clean up reports that are
+// not garbage collected, such as report files in alternate report storage.
+var NotBeingTerminatedOrDeleted = predicate.Funcs{
+	CreateFunc: func(e event.CreateEvent) bool {
+		return e.Object.GetDeletionTimestamp() == nil
+	},
+	UpdateFunc: func(e event.UpdateEvent) bool {
+		return e.ObjectNew.GetDeletionTimestamp() == nil
+	},
+	DeleteFunc: func(event.DeleteEvent) bool {
+		return true
+	},
+	GenericFunc: func(e event.GenericEvent) bool {
+		return e.Object.GetDeletionTimestamp() == nil
+	},
+}
+
 // JobHasAnyCondition is a predicate.Predicate that returns true if the
 // specified client.Object is a v1.Job with any v1.JobConditionType.
 var JobHasAnyCondition = predicate.NewPredicateFuncs(func(obj client.Object) bool {

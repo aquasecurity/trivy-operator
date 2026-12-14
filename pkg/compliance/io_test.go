@@ -13,6 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/aquasecurity/trivy-operator/pkg/apis/aquasecurity/v1alpha1"
+	"github.com/aquasecurity/trivy-operator/pkg/operator/etc"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
 )
 
@@ -263,7 +264,7 @@ func TestGenerateComplianceReport(t *testing.T) {
 				WithObjects(tt.clusterComplianceReport).
 				WithStatusSubresource(tt.clusterComplianceReport).
 				Build()
-			mgr := NewMgr(c)
+			mgr := NewMgr(c, etc.Config{})
 			err := mgr.GenerateComplianceReport(t.Context(), tt.clusterComplianceReport.Spec)
 			require.NoError(t, err)
 			ccr, err := getReport(t.Context(), c)

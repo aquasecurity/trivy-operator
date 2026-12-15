@@ -49,5 +49,7 @@ const (
 )
 
 const (
-	AnnotationContainerImages = "trivy-operator.container-images"
+	AnnotationContainerImages      = "trivy-operator.container-images"
+	AnnotationSupplementalOwnerUID = "trivy-operator.aquasecurity.github.io/supplemental-owner-uid"
+	AnnotationSupplementalImageID  = "trivy-operator.aquasecurity.github.io/supplemental-image-id"
 )

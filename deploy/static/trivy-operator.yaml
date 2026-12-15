@@ -3009,6 +3009,7 @@ data:
   OPERATOR_SBOM_GENERATION_ENABLED: "true"
   OPERATOR_CLUSTER_SBOM_CACHE_ENABLED: "false"
   OPERATOR_VULNERABILITY_SCANNER_SCAN_ONLY_CURRENT_REVISIONS: "true"
+  OPERATOR_VULNERABILITY_SCANNER_INJECTED_IMAGES_ENABLED: "true"
   OPERATOR_SCANNER_REPORT_TTL: "24h"
   OPERATOR_CACHE_REPORT_TTL: "120h"
   CONTROLLER_CACHE_SYNC_TIMEOUT: "5m"
@@ -3119,7 +3120,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: 663cecf5ce9cb09f9866f6abc72c6adf4769ea1227bbf0bb9d0c22b51cf39cfd
+        checksum/config: 4bd89f988f4920601dec887582a204ba79dfecfa7d5a125424020417c879fa42
       labels:
         app.kubernetes.io/name: trivy-operator
         app.kubernetes.io/instance: trivy-operator

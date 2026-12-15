@@ -194,7 +194,7 @@ func Start(ctx context.Context, buildInfo trivyoperator.BuildInfo, operatorConfi
 		if err != nil {
 			return err
 		}
-		if err = wc.SetupWithManager(mgr); err != nil {
+		if err = wc.SetupWithContext(ctx, mgr); err != nil {
 			return fmt.Errorf("unable to setup vulnerabilityreport reconciler: %w", err)
 		}
 
@@ -439,7 +439,6 @@ func newWorkloadController(operatorConfig etc.Config,
 		ExposedSecretReadWriter: exposedsecretreport.NewReadWriter(&objectResolver),
 		SbomReadWriter:          sbomreport.NewReadWriter(&objectResolver),
 		SubmitScanJobChan:       make(chan vcontroller.ScanJobRequest, operatorConfig.ConcurrentScanJobsLimit),
-		ResultScanJobChan:       make(chan vcontroller.ScanJobResult, operatorConfig.ConcurrentScanJobsLimit),
 	}, nil
 }
 

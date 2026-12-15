@@ -21,13 +21,17 @@ spec:
   selector:
     matchLabels: {{- include "trivy-operator.selectorLabels" . | nindent 6 }}
   endpoints:
-  - honorLabels: {{ .Values.serviceMonitor.honorLabels }}
-    port: metrics
-    {{- with .Values.serviceMonitor.interval }}
-    interval: {{ . }}
-    {{- end }}
-    scheme: http
-    {{- with .Values.serviceMonitor.endpointAdditionalProperties }}
-      {{- toYaml . | nindent 4 }}
-    {{- end }}
+  {{- $honorLabels := .Values.serviceMonitor.honorLabels }}
+  {{- if kindIs "string" $honorLabels }}
+  {{- $normalized := lower $honorLabels }}
+  {{- if or (eq $normalized "true") (eq $normalized "false") }}
+  {{- $honorLabels = eq $normalized "true" }}
+  {{- end }}
+  {{- end }}
+  {{- $endpoint := dict "honorLabels" $honorLabels "port" "metrics" "scheme" "http" }}
+  {{- with .Values.serviceMonitor.interval }}
+  {{- $_ := set $endpoint "interval" . }}
+  {{- end }}
+  {{- $endpoint = mergeOverwrite $endpoint (.Values.serviceMonitor.endpointAdditionalProperties | default dict) }}
+  - {{ toYaml $endpoint | nindent 4 | trim }}
 {{- end }}

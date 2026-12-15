@@ -89,6 +89,25 @@ service:
 
 In the changes above, we tell the Trivy Helm Chart to first, enable the ServiceMonitor and then to ignore all vulnerabilities that do not have a fix available yet. The ServiceMonitor is required to allow Prometheus to discover the Trivy Operator Service and scrape its metrics.
 
+The ServiceMonitor uses HTTP by default. When the metrics endpoint is served over TLS, configure its
+scheme and TLS settings through `serviceMonitor.endpointAdditionalProperties`:
+
+```yaml
+serviceMonitor:
+  enabled: true
+  endpointAdditionalProperties:
+    scheme: https
+    tlsConfig:
+      serverName: metrics.example.test
+      ca:
+        secret:
+          name: metrics-ca
+          key: ca.crt
+```
+
+These settings configure Prometheus's scrape endpoint; they do not enable TLS on the metrics service.
+Additional properties override the chart's endpoint defaults when they use the same key.
+
 Next, we can install the operator with the following command:
 
 ```

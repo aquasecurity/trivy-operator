@@ -121,7 +121,7 @@ Keeps security report resources updated
 | serviceAccount.name | string | `""` | name specifies the name of the k8s Service Account. If not set and create is true, a name is generated using the fullname template. |
 | serviceMonitor.annotations | object | `{}` | Additional annotations for the serviceMonitor |
 | serviceMonitor.enabled | bool | `false` | enabled determines whether a serviceMonitor should be deployed |
-| serviceMonitor.endpointAdditionalProperties | object | `{}` | EndpointAdditionalProperties allows setting additional properties on the endpoint such as relabelings, metricRelabelings etc. |
+| serviceMonitor.endpointAdditionalProperties | object | `{}` | Endpoint properties merged over the defaults (honorLabels, port, interval, scheme: http); overrides take precedence, e.g. scheme: https with tlsConfig. |
 | serviceMonitor.honorLabels | bool | `true` | HonorLabels chooses the metric’s labels on collisions with target labels |
 | serviceMonitor.interval | string | `nil` | Interval at which metrics should be scraped. If not specified Prometheus’ global scrape interval is used. |
 | serviceMonitor.labels | object | `{}` | Additional labels for the serviceMonitor |

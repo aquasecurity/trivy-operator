@@ -245,7 +245,7 @@ serviceMonitor:
   labels: {}
   # -- HonorLabels chooses the metric’s labels on collisions with target labels
   honorLabels: true
-  # -- EndpointAdditionalProperties allows setting additional properties on the endpoint such as relabelings, metricRelabelings etc.
+  # -- Endpoint properties merged over the defaults (honorLabels, port, interval, scheme: http); overrides take precedence, e.g. scheme: https with tlsConfig.
   endpointAdditionalProperties: {}
 
 trivyOperator:

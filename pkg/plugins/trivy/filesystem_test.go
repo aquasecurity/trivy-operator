@@ -1,13 +1,18 @@
 package trivy_test
 
 import (
+	"maps"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/aquasecurity/trivy-operator/pkg/ext"
+	"github.com/aquasecurity/trivy-operator/pkg/kube"
 	"github.com/aquasecurity/trivy-operator/pkg/plugins/trivy"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
 )
@@ -80,6 +85,7 @@ func TestGetFSScanningArgs(t *testing.T) {
 		command        trivy.Command
 		serverUrl      string
 		resultFileName string
+		extraConfig    map[string]string
 		wantArgs       []string
 	}{
 		{
@@ -96,9 +102,22 @@ func TestGetFSScanningArgs(t *testing.T) {
 			resultFileName: "",
 			wantArgs:       []string{"--cache-dir", "/var/trivyoperator/trivy-db", "--quiet", "filesystem", "--scanners", "", "--skip-db-update", "--format", "json", "/", "--server", "http://trivy-server:8080", "--slow", "--include-dev-deps"},
 		},
+		{
+			name:        "config file is passed with --config",
+			mode:        trivy.Standalone,
+			command:     trivy.Filesystem,
+			extraConfig: map[string]string{"trivy.configFile": "scan:\n  maven:\n    mirrors: []\n"},
+			wantArgs:    []string{"--cache-dir", "/var/trivyoperator/trivy-db", "--quiet", "filesystem", "--scanners", "", "--skip-db-update", "--format", "json", "/", "--slow", "--include-dev-deps", "--config", "/etc/trivy/trivy-config.yaml"},
+		},
 	}
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			data := map[string]string{
+				"trivy.tag":                    "0.41.0",
+				"trivy.clientServerSkipUpdate": "false",
+				"trivy.includeDevDeps":         "true",
+			}
+			maps.Copy(data, tc.extraConfig)
 			client := fake.NewClientBuilder().
 				WithScheme(trivyoperator.NewScheme()).
 				WithObjects(&corev1.ConfigMap{
@@ -106,11 +125,7 @@ func TestGetFSScanningArgs(t *testing.T) {
 						Name:      "trivy-operator-trivy-config",
 						Namespace: "trivyoperator-ns",
 					},
-					Data: map[string]string{
-						"trivy.tag":                    "0.41.0",
-						"trivy.clientServerSkipUpdate": "false",
-						"trivy.includeDevDeps":         "true",
-					},
+					Data: data,
 				}).
 				Build()
 
@@ -125,6 +140,62 @@ func TestGetFSScanningArgs(t *testing.T) {
 				Get()
 			args := trivy.GetFSScanningArgs(pluginContext, trivy.Filesystem, tc.mode, tc.serverUrl)
 			assert.Equal(t, tc.wantArgs, args)
+		})
+	}
+}
+
+func TestGetScanJobSpec_FilesystemConfigFile(t *testing.T) {
+	for _, mode := range []trivy.Mode{trivy.Standalone, trivy.ClientServer} {
+		t.Run(string(mode), func(t *testing.T) {
+			data := map[string]string{
+				"trivy.repository":       "docker.io/aquasec/trivy",
+				"trivy.tag":              "0.41.0",
+				"trivy.mode":             string(mode),
+				"trivy.command":          string(trivy.Filesystem),
+				"trivy.serverURL":        "http://trivy-server:8080",
+				"trivy.dbRepository":     trivy.DefaultDBRepository,
+				"trivy.javaDbRepository": trivy.DefaultJavaDBRepository,
+				"trivy.configFile":       "scan:\n  maven:\n    mirrors: []\n",
+			}
+			client := fake.NewClientBuilder().
+				WithObjects(&corev1.ConfigMap{
+					ObjectMeta: metav1.ObjectMeta{Name: "trivy-operator-trivy-config", Namespace: "trivyoperator-ns"},
+					Data:       data,
+				}).Build()
+			pluginContext := trivyoperator.NewPluginContext().
+				WithName(trivy.Plugin).
+				WithNamespace("trivyoperator-ns").
+				WithServiceAccountName("trivyoperator-sa").
+				WithClient(client).
+				WithTrivyOperatorConfig(map[string]string{}).
+				Get()
+			resolver := kube.NewObjectResolver(client, &kube.CompatibleObjectMapper{})
+			instance := trivy.NewPlugin(ext.NewFixedClock(time.Now()), ext.NewSimpleIDGenerator(), &resolver)
+			workload := &corev1.Pod{
+				TypeMeta:   metav1.TypeMeta{Kind: "Pod", APIVersion: "v1"},
+				ObjectMeta: metav1.ObjectMeta{Name: "nginx", Namespace: "prod-ns"},
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{Name: "nginx", Image: "nginx:1.9.1"}},
+					NodeName:   "node-1",
+				},
+			}
+
+			spec, _, err := instance.GetScanJobSpec(pluginContext, workload, nil, &corev1.SecurityContext{}, nil)
+			require.NoError(t, err)
+
+			var volumeNames []string
+			for _, v := range spec.Volumes {
+				volumeNames = append(volumeNames, v.Name)
+			}
+			assert.Contains(t, volumeNames, "configfile")
+
+			scan := spec.Containers[0]
+			assert.Contains(t, scan.Args, "--config")
+			var mounts []string
+			for _, m := range scan.VolumeMounts {
+				mounts = append(mounts, m.MountPath)
+			}
+			assert.Contains(t, mounts, "/etc/trivy/trivy-config.yaml")
 		})
 	}
 }

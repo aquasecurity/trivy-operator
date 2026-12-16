@@ -155,6 +155,10 @@ func GetPodSpecForStandaloneFSMode(ctx trivyoperator.PluginContext, config Confi
 		volumes = append(volumes, *volume)
 		volumeMounts = append(volumeMounts, *volumeMount)
 	}
+	if volume, volumeMount := config.GenerateConfigFileVolumeIfAvailable(trivyConfigName); volume != nil && volumeMount != nil {
+		volumes = append(volumes, *volume)
+		volumeMounts = append(volumeMounts, *volumeMount)
+	}
 
 	for _, c := range getContainers(spec) {
 		env := []corev1.EnvVar{
@@ -375,6 +379,10 @@ func GetPodSpecForClientServerFSMode(ctx trivyoperator.PluginContext, config Con
 		volumes = append(volumes, *volume)
 		volumeMounts = append(volumeMounts, *volumeMount)
 	}
+	if volume, volumeMount := config.GenerateConfigFileVolumeIfAvailable(trivyConfigName); volume != nil && volumeMount != nil {
+		volumes = append(volumes, *volume)
+		volumeMounts = append(volumeMounts, *volumeMount)
+	}
 	if volume, volumeMount := config.GenerateSslCertDirVolumeIfAvailable(trivyConfigName); volume != nil && volumeMount != nil {
 		volumes = append(volumes, *volume)
 		volumeMounts = append(volumeMounts, *volumeMount)
@@ -536,6 +544,9 @@ func GetFSScanningArgs(ctx trivyoperator.PluginContext, command Command, mode Mo
 	}
 	if c.GetIncludeDevDeps() && command == Filesystem {
 		args = append(args, "--include-dev-deps")
+	}
+	if c.ConfigFileExists() {
+		args = append(args, "--config", configFileMountPath)
 	}
 
 	pkgList := getPkgList(ctx)

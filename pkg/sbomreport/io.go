@@ -222,8 +222,12 @@ func generateSbomFromScanResult(report ty.Report, version string) (*v1alpha1.BOM
 }
 
 func BomSummary(bom v1alpha1.BOM) v1alpha1.SbomSummary {
+	dependenciesCount := 0
+	if bom.Dependencies != nil {
+		dependenciesCount = len(*bom.Dependencies)
+	}
 	return v1alpha1.SbomSummary{
 		ComponentsCount:   len(bom.Components) + 1,
-		DependenciesCount: len(*bom.Dependencies),
+		DependenciesCount: dependenciesCount,
 	}
 }

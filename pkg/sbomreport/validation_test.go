@@ -149,3 +149,38 @@ func TestCycloneDXBOMConversionAndValidity(t *testing.T) {
 		})
 	}
 }
+
+func TestCycloneDXBOMConversionNilOptionalFields(t *testing.T) {
+	t.Run("nil metadata, components, and dependencies", func(t *testing.T) {
+		bom := cdx.BOM{
+			BOMFormat:   "CycloneDX",
+			SpecVersion: cdx.SpecVersion1_4,
+		}
+		rbom := cycloneDxBomToReport(bom, "0.0.0-test")
+		require.NotNil(t, rbom)
+		require.Nil(t, rbom.Metadata)
+		require.Empty(t, rbom.Components)
+		require.NotNil(t, rbom.Dependencies)
+		require.Empty(t, *rbom.Dependencies)
+
+		summary := BomSummary(*rbom)
+		require.Equal(t, 0, summary.DependenciesCount)
+	})
+
+	t.Run("metadata without component", func(t *testing.T) {
+		bom := cdx.BOM{
+			BOMFormat:   "CycloneDX",
+			SpecVersion: cdx.SpecVersion1_4,
+			Metadata:    &cdx.Metadata{Timestamp: "2024-01-02T03:04:05Z"},
+		}
+		rbom := cycloneDxBomToReport(bom, "0.0.0-test")
+		require.NotNil(t, rbom.Metadata)
+		require.Equal(t, "2024-01-02T03:04:05Z", rbom.Metadata.Timestamp)
+		require.Nil(t, rbom.Metadata.Component)
+	})
+
+	t.Run("BomSummary handles nil dependencies", func(t *testing.T) {
+		summary := BomSummary(v1alpha1.BOM{})
+		require.Equal(t, 0, summary.DependenciesCount)
+	})
+}

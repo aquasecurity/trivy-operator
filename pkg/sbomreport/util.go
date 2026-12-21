@@ -8,8 +8,10 @@ import (
 
 func cycloneDxBomToReport(cbom cdx.BOM, version string) *v1alpha1.BOM {
 	components := make([]*v1alpha1.Component, 0)
-	for _, c := range *cbom.Components {
-		components = append(components, cycloneDxComponentToReportComponent(c))
+	if cbom.Components != nil {
+		for _, c := range *cbom.Components {
+			components = append(components, cycloneDxComponentToReportComponent(c))
+		}
 	}
 	return &v1alpha1.BOM{
 		BOMFormat:    cbom.BOMFormat,
@@ -23,6 +25,9 @@ func cycloneDxBomToReport(cbom cdx.BOM, version string) *v1alpha1.BOM {
 }
 
 func cycloneDxMetadataToReportMetadata(cmetadata *cdx.Metadata, version string) *v1alpha1.Metadata {
+	if cmetadata == nil {
+		return nil
+	}
 	t := []v1alpha1.Component{
 		{
 			Type:    "application",
@@ -31,10 +36,14 @@ func cycloneDxMetadataToReportMetadata(cmetadata *cdx.Metadata, version string) 
 			Version: version,
 		},
 	}
+	var component *v1alpha1.Component
+	if cmetadata.Component != nil {
+		component = cycloneDxComponentToReportComponent(*cmetadata.Component)
+	}
 	return &v1alpha1.Metadata{
 		Timestamp: cmetadata.Timestamp,
 		Tools:     v1alpha1.Tools{Components: t},
-		Component: cycloneDxComponentToReportComponent(*cmetadata.Component),
+		Component: component,
 	}
 }
 
@@ -110,11 +119,13 @@ func cycloneDxPropertiesToReportProperties(properties *[]cdx.Property) []v1alpha
 
 func cycloneDxDependenciesToReportDependencies(dependencies *[]cdx.Dependency) *[]v1alpha1.Dependency {
 	reportDependencies := make([]v1alpha1.Dependency, 0)
-	for _, d := range *dependencies {
-		reportDependencies = append(reportDependencies, v1alpha1.Dependency{
-			Ref:          d.Ref,
-			Dependencies: d.Dependencies,
-		})
+	if dependencies != nil {
+		for _, d := range *dependencies {
+			reportDependencies = append(reportDependencies, v1alpha1.Dependency{
+				Ref:          d.Ref,
+				Dependencies: d.Dependencies,
+			})
+		}
 	}
 	return &reportDependencies
 }

@@ -353,6 +353,42 @@ func (p *Policies) GetDefaultSeverity() string {
 	return p.cac.GetSeverity()
 }
 
+// GetIgnoredChecks returns the check IDs that must be left out of the reports
+func (p *Policies) GetIgnoredChecks() []string {
+	return p.cac.GetIgnoreConfigAuditChecks()
+}
+
+// IsIgnored reports whether the result belongs to one of the ignored checks.
+// The check ID and its aliases are compared without case, dashes and the AVD- prefix,
+// so KSV-0020, AVD-KSV-0020 and ksv0020 are the same check.
+func IsIgnored(result scan.Result, ignored []string) bool {
+	if len(ignored) == 0 {
+		return false
+	}
+	rule := result.Rule()
+	candidates := make([]string, 0, len(rule.Aliases)+1)
+	candidates = append(candidates, rule.ID)
+	candidates = append(candidates, rule.Aliases...)
+	for _, candidate := range candidates {
+		normalized := normalizeCheckID(candidate)
+		if normalized == "" {
+			continue
+		}
+		for _, id := range ignored {
+			if normalized == normalizeCheckID(id) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func normalizeCheckID(id string) string {
+	id = strings.ToUpper(strings.TrimSpace(id))
+	id = strings.TrimPrefix(id, "AVD-")
+	return strings.ReplaceAll(id, "-", "")
+}
+
 // HasSeverity checks if the result severity is in the default severity
 func HasSeverity(resultSeverity severity.Severity, defaultSeverity string) bool {
 	if defaultSeverity == "" {

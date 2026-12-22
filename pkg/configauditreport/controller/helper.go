@@ -56,13 +56,16 @@ func ConfigurePolicies(ctx context.Context, config etc.Config, c client.Client, 
 	return policies, nil
 }
 
-func filter(results scan.Results, resource client.Object, bi trivyoperator.BuildInfo, cd trivyoperator.ConfigData, c etc.Config, defaultSeverity string) Misconfiguration {
+func filter(results scan.Results, resource client.Object, bi trivyoperator.BuildInfo, cd trivyoperator.ConfigData, c etc.Config, defaultSeverity string, ignoredChecks []string) Misconfiguration {
 	misconfiguration := Misconfiguration{}
 	infraChecks := make([]v1alpha1.Check, 0)
 	checks := make([]v1alpha1.Check, 0)
 
 	for _, result := range results {
 		if !policy.HasSeverity(result.Severity(), defaultSeverity) {
+			continue
+		}
+		if policy.IsIgnored(result, ignoredChecks) {
 			continue
 		}
 
@@ -119,7 +122,7 @@ func evaluate(ctx context.Context, policies *policy.Policies, resource client.Ob
 		return Misconfiguration{}, err
 	}
 
-	return filter(results, resource, bi, cd, c, policies.GetDefaultSeverity()), nil
+	return filter(results, resource, bi, cd, c, policies.GetDefaultSeverity(), policies.GetIgnoredChecks()), nil
 }
 
 func scanner(bi trivyoperator.BuildInfo) v1alpha1.Scanner {

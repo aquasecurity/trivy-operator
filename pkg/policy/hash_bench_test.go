@@ -52,6 +52,10 @@ func (tc testConfig) GetSeverity() string {
 	return trivy.KeyTrivySeverity
 }
 
+func (tc testConfig) GetIgnoreConfigAuditChecks() []string {
+	return nil
+}
+
 func benchmarkHash(b *testing.B, p *Policies) {
 	b.ResetTimer()
 	b.ReportAllocs()

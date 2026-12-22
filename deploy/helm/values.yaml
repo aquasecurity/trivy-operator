@@ -583,6 +583,10 @@ trivy:
   #
   supportedConfigAuditKinds: "Workload,Service,Role,ClusterRole,NetworkPolicy,Ingress,LimitRange,ResourceQuota,PersistentVolume,PersistentVolumeClaim"
 
+  # ignoreConfigAuditChecks is a comma separated list of config audit check IDs (for example "KSV-0020,KSV-0021")
+  # to exclude from ConfigAuditReports.
+  #
+  ignoreConfigAuditChecks: ""
   # -- command. One of `image`, `filesystem` or `rootfs` scanning, depending on the target type required for the scan.
   # For 'filesystem' and `rootfs` scanning, ensure that the `trivyOperator.scanJobPodTemplateContainerSecurityContext` is configured
   # to run as the root user (runAsUser = 0).

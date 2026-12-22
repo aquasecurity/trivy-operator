@@ -74,6 +74,9 @@ data:
   trivy.offlineScan: {{ . | quote }}
   {{- end }}
   trivy.supportedConfigAuditKinds: {{ .Values.trivy.supportedConfigAuditKinds | quote }}
+  {{- with .Values.trivy.ignoreConfigAuditChecks }}
+  trivy.ignoreConfigAuditChecks: {{ . | quote }}
+  {{- end }}
   {{- with .Values.trivy.ignoreUnfixed }}
   trivy.ignoreUnfixed: {{ . | quote }}
   {{- end }}

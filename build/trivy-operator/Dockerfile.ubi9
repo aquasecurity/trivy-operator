@@ -1,7 +1,7 @@
 # If you need to update the base image, please use manifest list digest SHA256 from the following link:
 # https://catalog.redhat.com/software/containers/ubi9/ubi-minimal/615bd9b4075b022acc111bf5?container-tabs=gti&gti-tabs=unauthenticated
 
-FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:8f9823218c47955ba8bb32eb9840a3c0ee5c95a026f301cc96d041afa9fec411
+FROM registry.access.redhat.com/ubi9/ubi-minimal@sha256:86638b0af48c43458a1f8ea850d0847137359b95d0db1615672affd49bf4e88b
 
 # Image metadata
 LABEL name="Trivy" \

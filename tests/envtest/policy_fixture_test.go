@@ -37,6 +37,7 @@ type fixtureAuditConfig struct {
 func (c fixtureAuditConfig) GetUseBuiltinRegoPolicies() bool  { return c.builtin }
 func (c fixtureAuditConfig) GetUseEmbeddedRegoPolicies() bool { return false }
 func (c fixtureAuditConfig) GetSeverity() string              { return "" }
+func (c fixtureAuditConfig) GetIgnoreConfigAuditChecks() []string { return nil }
 func (c fixtureAuditConfig) GetSupportedConfigAuditKinds() []string {
 	return []string{"Workload", "ConfigMap"}
 }

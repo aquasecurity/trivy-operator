@@ -55,6 +55,7 @@ const (
 	keyTrivyUseBuiltinRegoPolicies    = "trivy.useBuiltinRegoPolicies"
 	keyTrivyUseEmbeddedRegoPolicies   = "trivy.useEmbeddedRegoPolicies"
 	keyTrivySupportedConfigAuditKinds = "trivy.supportedConfigAuditKinds"
+	keyTrivyIgnoreConfigAuditChecks   = "trivy.ignoreConfigAuditChecks"
 
 	keyTrivyServerURL              = "trivy.serverURL"
 	keyTrivyClientServerSkipUpdate = "trivy.clientServerSkipUpdate"
@@ -339,6 +340,20 @@ func (c Config) GetSupportedConfigAuditKinds() []string {
 		return utils.MapKinds(strings.Split(SupportedConfigAuditKinds, ","))
 	}
 	return utils.MapKinds(strings.Split(val, ","))
+}
+
+func (c Config) GetIgnoreConfigAuditChecks() []string {
+	val, ok := c.Data[keyTrivyIgnoreConfigAuditChecks]
+	if !ok {
+		return nil
+	}
+	var ids []string
+	for _, id := range strings.Split(val, ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func (c Config) IgnoreFileExists() bool {

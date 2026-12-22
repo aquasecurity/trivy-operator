@@ -47,6 +47,20 @@ func newResults() scan.Results {
 	return results
 }
 
+func TestFilterIgnoredChecks(t *testing.T) {
+	results := scan.Results{}
+	for _, id := range []string{"KSV-0020", "KSV-0021", "KSV-0125"} {
+		var result scan.Result
+		result.SetRule(scan.Rule{ID: id, Aliases: []string{"AVD-" + id}})
+		results = append(results, result)
+	}
+
+	misconfiguration := filter(results, newTestResource("Pod"), trivyoperator.BuildInfo{}, trivyoperator.ConfigData{}, etc.Config{},
+		"UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL", []string{"AVD-KSV-0020", "ksv-0021"})
+
+	assert.Len(t, misconfiguration.configAuditReportData.Checks, 1)
+}
+
 func TestFilter(t *testing.T) {
 	results := newResults()
 
@@ -123,7 +137,7 @@ func TestFilter(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			misconfiguration := filter(results, test.resource, test.bi, test.configData, test.config, test.defaultSeverity)
+			misconfiguration := filter(results, test.resource, test.bi, test.configData, test.config, test.defaultSeverity, nil)
 			misconfiguration.configAuditReportData.UpdateTimestamp = test.expectedMisconfiguration.configAuditReportData.UpdateTimestamp
 			assert.Equal(t, test.expectedMisconfiguration, misconfiguration)
 		})

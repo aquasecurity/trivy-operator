@@ -26,4 +26,7 @@ type ConfigAuditConfig interface {
 
 	// GetSeverity get security level
 	GetSeverity() string
+
+	// GetIgnoreConfigAuditChecks lists check IDs (for example KSV-0020) whose results are left out of the reports
+	GetIgnoreConfigAuditChecks() []string
 }

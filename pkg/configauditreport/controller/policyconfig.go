@@ -151,14 +151,15 @@ func (r *PolicyConfigController) reconcileConfig(kind kube.Kind) reconcile.Func 
 				return ctrl.Result{}, err
 			}
 		}
+		var infraRequeueAfter bool
 		if r.InfraAssessmentScannerEnabled {
 			ial := v1alpha1.InfraAssessmentReportList{}
-			rbacRequeueAfter, err = r.deleteReports(ctx, labelSelector, &ial, infraReportItems(&ial))
+			infraRequeueAfter, err = r.deleteReports(ctx, labelSelector, &ial, infraReportItems(&ial))
 			if err != nil {
 				return ctrl.Result{}, err
 			}
 		}
-		if configRequeueAfter || rbacRequeueAfter {
+		if configRequeueAfter || rbacRequeueAfter || infraRequeueAfter {
 			return ctrl.Result{RequeueAfter: r.Config.BatchDeleteDelay}, nil
 		}
 		return ctrl.Result{}, nil

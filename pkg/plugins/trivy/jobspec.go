@@ -14,6 +14,7 @@ import (
 	"github.com/aquasecurity/trivy-operator/pkg/apis/aquasecurity/v1alpha1"
 	"github.com/aquasecurity/trivy-operator/pkg/docker"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
+	"github.com/aquasecurity/trivy-operator/pkg/vulnerabilityreport"
 )
 
 const (
@@ -204,6 +205,12 @@ func getConfig(ctx trivyoperator.PluginContext) (Config, error) {
 		return Config{}, fmt.Errorf("get config: %w", err)
 	}
 	return Config{PluginConfig: pluginConfig}, nil
+}
+
+// sbomSecretName returns a workload-scoped Secret name for cached SBOM data so
+// concurrent scan jobs sharing a namespace and container name do not collide.
+func sbomSecretName(workload client.Object, containerName string) string {
+	return fmt.Sprintf("%s-sbom-%s", vulnerabilityreport.GetScanJobName(workload), containerName)
 }
 
 // CreateSbomDataAsSecret creates a secret with the BOM data

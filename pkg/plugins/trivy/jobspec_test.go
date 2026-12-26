@@ -7,11 +7,16 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/aquasecurity/trivy-operator/pkg/apis/aquasecurity/v1alpha1"
+	"github.com/aquasecurity/trivy-operator/pkg/ext"
 	"github.com/aquasecurity/trivy-operator/pkg/plugins/trivy"
+	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
+	"github.com/aquasecurity/trivy-operator/pkg/vulnerabilityreport"
 )
 
 func TestCreateSbomDataSecret(t *testing.T) {
@@ -88,4 +93,128 @@ func TestCreateVolumes(t *testing.T) {
 		assert.Equal(t, tc.fn, tc.v[0].Secret.Items[0].Path)
 	})
 
+}
+
+func TestSbomSecretNamesAreWorkloadScoped(t *testing.T) {
+	newWorkload := func(name string) *appsv1.ReplicaSet {
+		return &appsv1.ReplicaSet{
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: "apps/v1",
+				Kind:       "ReplicaSet",
+			},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      name,
+				Namespace: "default",
+			},
+			Spec: appsv1.ReplicaSetSpec{
+				Template: corev1.PodTemplateSpec{
+					Spec: corev1.PodSpec{
+						Containers: []corev1.Container{
+							{Name: "app", Image: "nginx:1.25"},
+						},
+					},
+				},
+			},
+		}
+	}
+
+	w1 := newWorkload("web-a-123")
+	w2 := newWorkload("web-b-456")
+	sboms := map[string]v1alpha1.SbomReportData{
+		"app": {},
+	}
+
+	modes := []struct {
+		name      string
+		trivyCmd  trivy.Command
+		trivyMode trivy.Mode
+	}{
+		{
+			name:      "image scan",
+			trivyCmd:  trivy.Image,
+			trivyMode: trivy.Standalone,
+		},
+		{
+			name:      "filesystem standalone scan",
+			trivyCmd:  trivy.Filesystem,
+			trivyMode: trivy.Standalone,
+		},
+		{
+			name:      "filesystem client-server scan",
+			trivyCmd:  trivy.Filesystem,
+			trivyMode: trivy.ClientServer,
+		},
+	}
+
+	instance := trivy.NewPlugin(ext.NewSystemClock(), ext.NewSimpleIDGenerator(), nil)
+
+	for _, tc := range modes {
+		t.Run(tc.name, func(t *testing.T) {
+			cfgData := map[string]string{
+				"trivy.repository":                "ghcr.io/aquasecurity/trivy",
+				"trivy.tag":                       "0.58.0",
+				"trivy.mode":                      string(tc.trivyMode),
+				"trivy.serverURL":                 "http://trivy-server:4954",
+				"trivy.dbRepository":              trivy.DefaultDBRepository,
+				"trivy.javaDbRepository":          trivy.DefaultJavaDBRepository,
+				"trivy.resources.requests.cpu":    "100m",
+				"trivy.resources.requests.memory": "100M",
+				"trivy.resources.limits.cpu":      "500m",
+				"trivy.resources.limits.memory":   "500M",
+				"trivy.command":                   string(tc.trivyCmd),
+			}
+			cl := fake.NewClientBuilder().
+				WithScheme(trivyoperator.NewScheme()).
+				WithObjects(&corev1.ConfigMap{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      "trivy-operator-trivy-config",
+						Namespace: "trivy-system",
+					},
+					Data: cfgData,
+				}).
+				Build()
+
+			pCtx := trivyoperator.NewPluginContext().
+				WithName(trivy.Plugin).
+				WithNamespace("trivy-system").
+				WithClient(cl).
+				WithTrivyOperatorConfig(map[string]string{
+					trivyoperator.KeyVulnerabilityScansInSameNamespace: "true",
+				}).
+				Get()
+
+			pod1, secrets1, err := instance.GetScanJobSpec(pCtx, w1, nil, nil, sboms)
+			require.NoError(t, err)
+			pod2, secrets2, err := instance.GetScanJobSpec(pCtx, w2, nil, nil, sboms)
+			require.NoError(t, err)
+
+			require.Len(t, secrets1, 1)
+			require.Len(t, secrets2, 1)
+
+			want1 := vulnerabilityreport.GetScanJobName(w1) + "-sbom-app"
+			want2 := vulnerabilityreport.GetScanJobName(w2) + "-sbom-app"
+			assert.Equal(t, want1, secrets1[0].Name)
+			assert.Equal(t, want2, secrets2[0].Name)
+			assert.NotEqual(t, secrets1[0].Name, secrets2[0].Name)
+
+			for _, item := range []struct {
+				pod  corev1.PodSpec
+				name string
+			}{
+				{pod: pod1, name: want1},
+				{pod: pod2, name: want2},
+			} {
+				var found bool
+				for _, vol := range item.pod.Volumes {
+					if vol.Name == "sbomvol-app" && vol.Secret != nil {
+						found = true
+						assert.Equal(t, item.name, vol.Secret.SecretName)
+						require.Len(t, vol.Secret.Items, 1)
+						assert.Equal(t, item.name+".json", vol.Secret.Items[0].Path)
+					}
+				}
+				assert.True(t, found, "expected sbomvol-app volume referencing %s", item.name)
+			}
+		})
+	}
 }

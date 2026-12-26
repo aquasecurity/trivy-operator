@@ -349,6 +349,7 @@ trivyOperator:
 
   # -- excludeImages is comma separated glob patterns for excluding images from scanning.
   # Example: pattern: `k8s.gcr.io/*/*` will exclude image: `k8s.gcr.io/coredns/coredns:v1.8.0`.
+  # For image scans with trivy.registry.mirror, use the mirrored image reference in the pattern.
   excludeImages: ""
 
 trivy:

@@ -347,8 +347,12 @@ func GetPodSpecForImageScan(ctx trivyoperator.PluginContext,
 		if err != nil {
 			return corev1.PodSpec{}, nil, err
 		}
+		imageRefArg, err := shellImageRef(imageRef.String())
+		if err != nil {
+			return corev1.PodSpec{}, nil, err
+		}
 		resultFileName := getUniqueScanResultFileName(c.Name)
-		cmd, args := getCommandAndArgs(ctx, mode, imageRef.String(), trivyServerURL, resultFileName)
+		cmd, args := getCommandAndArgs(ctx, mode, imageRefArg, trivyServerURL, resultFileName)
 		if len(clusterSboms) > 0 { // trivy sbom ...
 			if sbomreportData, ok := clusterSboms[c.Name]; ok {
 				secretName := fmt.Sprintf("sbom-%s", c.Name)
@@ -430,6 +434,30 @@ func initContainerEnvVar(trivyConfigName string, config Config, dockerConfigPath
 		})
 	}
 	return envs
+}
+
+var (
+	// imageRefChars matches the characters the image reference grammar allows
+	// (host, port, IPv6 literal, path, tag, digest) and nothing else.
+	imageRefChars = regexp.MustCompile(`^[A-Za-z0-9\[][A-Za-z0-9._:/@\[\]+-]*$`)
+	// imageRefShellWord matches the references that are a plain shell word.
+	imageRefShellWord = regexp.MustCompile(`^[A-Za-z0-9._:/@-]+$`)
+)
+
+// shellImageRef returns imageRef as a single word for the scan job command,
+// which getCommandAndArgs joins into one "/bin/sh -c" string. The container
+// image of a workload is not validated by the API server and
+// go-containerregistry accepts shell metacharacters and "$(VAR)" references in
+// the registry part, so a reference with characters outside the image
+// reference grammar is rejected here.
+func shellImageRef(imageRef string) (string, error) {
+	if !imageRefChars.MatchString(imageRef) {
+		return "", fmt.Errorf("image reference %q contains characters that are not allowed in an image reference", imageRef)
+	}
+	if !imageRefShellWord.MatchString(imageRef) {
+		return "'" + imageRef + "'", nil
+	}
+	return imageRef, nil
 }
 
 func getCommandAndArgs(ctx trivyoperator.PluginContext, mode Mode, imageRef, trivyServerURL, resultFileName string) ([]string, []string) {

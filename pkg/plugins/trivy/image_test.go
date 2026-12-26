@@ -1,14 +1,19 @@
 package trivy_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/aquasecurity/trivy-operator/pkg/apis/aquasecurity/v1alpha1"
+	"github.com/aquasecurity/trivy-operator/pkg/ext"
+	"github.com/aquasecurity/trivy-operator/pkg/kube"
 	"github.com/aquasecurity/trivy-operator/pkg/plugins/trivy"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
 )
@@ -143,6 +148,93 @@ func TestGetSbomScanCommandAndArgs(t *testing.T) {
 			cmd, args := trivy.GetSbomScanCommandAndArgs(pluginContext, tc.mode, tc.sbomFile, tc.serverUrl, tc.resultFileName)
 			assert.Equal(t, tc.wantCmd, cmd)
 			assert.Equal(t, tc.wantArgs, args)
+		})
+	}
+}
+
+func TestGetScanJobSpec_ImageRefInScanCommand(t *testing.T) {
+	testCases := []struct {
+		name      string
+		image     string
+		wantImage string
+		wantErr   string
+	}{
+		{
+			name:      "tag",
+			image:     "busybox:1.34.1",
+			wantImage: "busybox:1.34.1",
+		},
+		{
+			name:      "registry with port and digest",
+			image:     "registry.example.com:5000/team/app@sha256:9a839e63dad54c3a6d1834e29692c8492d93f90c59c978c1ed79109ea4fb9a54",
+			wantImage: "registry.example.com:5000/team/app@sha256:9a839e63dad54c3a6d1834e29692c8492d93f90c59c978c1ed79109ea4fb9a54",
+		},
+		{
+			name:      "IPv6 registry is quoted",
+			image:     "[fd00::1]:5000/team/app:1.0",
+			wantImage: "'[fd00::1]:5000/team/app:1.0'",
+		},
+		{
+			name:    "variable reference in registry",
+			image:   "registry$(TRIVY_SKIP_FILES).example.com/app:1.0",
+			wantErr: "contains characters that are not allowed in an image reference",
+		},
+		{
+			name:    "shell separator in registry",
+			image:   "registry.example.com;true/app:1.0",
+			wantErr: "contains characters that are not allowed in an image reference",
+		},
+		{
+			name:    "quote in registry",
+			image:   "registry.example.com'/app:1.0",
+			wantErr: "contains characters that are not allowed in an image reference",
+		},
+		{
+			name:    "leading dash",
+			image:   "--debug",
+			wantErr: "contains characters that are not allowed in an image reference",
+		},
+	}
+
+	configData := map[string]string{
+		"trivy.dbRepository":     trivy.DefaultDBRepository,
+		"trivy.javaDbRepository": trivy.DefaultJavaDBRepository,
+		"trivy.repository":       "gcr.io/aquasec/trivy",
+		"trivy.tag":              "0.35.0",
+		"trivy.mode":             string(trivy.Standalone),
+		"trivy.command":          string(trivy.Image),
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			workloadSpec := &appsv1.ReplicaSet{
+				Spec: appsv1.ReplicaSetSpec{
+					Template: corev1.PodTemplateSpec{
+						Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "app", Image: tc.image}}},
+					},
+				},
+			}
+			fakeclient := fake.NewClientBuilder().WithObjects(
+				&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "trivy-operator-trivy-config", Namespace: "trivyoperator-ns"}, Data: configData},
+			).Build()
+			pluginContext := trivyoperator.NewPluginContext().
+				WithName(trivy.Plugin).
+				WithNamespace("trivyoperator-ns").
+				WithServiceAccountName("trivyoperator-sa").
+				WithClient(fakeclient).
+				Get()
+			resolver := kube.NewObjectResolver(fakeclient, &kube.CompatibleObjectMapper{})
+			instance := trivy.NewPlugin(fixedClock, ext.NewSimpleIDGenerator(), &resolver)
+
+			jobSpec, _, err := instance.GetScanJobSpec(pluginContext, workloadSpec, nil, nil, make(map[string]v1alpha1.SbomReportData))
+			if tc.wantErr != "" {
+				require.ErrorContains(t, err, tc.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.Len(t, jobSpec.Containers, 1)
+			require.Len(t, jobSpec.Containers[0].Args, 2)
+			assert.True(t, strings.HasPrefix(jobSpec.Containers[0].Args[1], "trivy image "+tc.wantImage+" --cache-dir "), jobSpec.Containers[0].Args[1])
 		})
 	}
 }

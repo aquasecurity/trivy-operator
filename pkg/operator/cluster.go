@@ -296,7 +296,7 @@ func (r *ClusterController) reconcileKbom() reconcile.Func {
 
 func (r *ClusterController) numOfCoreComponentPodsAndNodes(ctx context.Context) (int, int, error) {
 	coreK8slabels := map[string]string{
-		"": trivyoperator.LabelCoreComponent,
+		kube.KubeSystemNamespace: trivyoperator.LabelCoreComponent,
 	}
 
 	if r.isOpenShift(ctx) {
@@ -322,7 +322,7 @@ func (r *ClusterController) numOfCoreComponentPodsAndNodes(ctx context.Context) 
 		corePodsCount += len(pods.Items)
 	}
 
-	addonPods, err := r.clientset.CoreV1().Pods("").List(ctx, metav1.ListOptions{LabelSelector: trivyoperator.LabelAddon})
+	addonPods, err := r.clientset.CoreV1().Pods(kube.KubeSystemNamespace).List(ctx, metav1.ListOptions{LabelSelector: trivyoperator.LabelAddon})
 	if err != nil {
 		return 0, 0, err
 	}

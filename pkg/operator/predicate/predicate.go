@@ -12,6 +12,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 
 	"github.com/aquasecurity/trivy-operator/pkg/ext"
+	"github.com/aquasecurity/trivy-operator/pkg/kube"
 	"github.com/aquasecurity/trivy-operator/pkg/operator/etc"
 	"github.com/aquasecurity/trivy-operator/pkg/trivyoperator"
 )
@@ -179,21 +180,26 @@ func Not(p predicate.Predicate) predicate.Predicate {
 	}
 }
 
+// coreComponentLabels maps the namespaces that hold the cluster core components
+// and addons to the label keys that identify them there.
+var coreComponentLabels = map[string][]string{
+	kube.KubeSystemNamespace:            {trivyoperator.LabelCoreComponent, trivyoperator.LabelAddon},
+	"openshift-kube-apiserver":          {trivyoperator.LabelOpenShiftAPIServer},
+	"openshift-kube-controller-manager": {trivyoperator.LabelOpenShiftControllerManager},
+	"openshift-kube-scheduler":          {trivyoperator.LabelOpenShiftScheduler},
+	"openshift-etcd":                    {trivyoperator.LabelOpenShiftEtcd},
+}
+
+// IsCoreComponents accepts nodes and the pods that carry a core component or
+// addon label in the namespace of that component. A pod with such a label in
+// any other namespace is not a cluster component.
 var IsCoreComponents = predicate.NewPredicateFuncs(func(obj client.Object) bool {
 	switch v := obj.(type) {
 	case *corev1.Pod:
-		if _, ok := v.GetLabels()[trivyoperator.LabelCoreComponent]; ok {
-			return true
-		} else if _, ok := v.GetLabels()[trivyoperator.LabelAddon]; ok {
-			return true
-		} else if _, ok := v.GetLabels()[trivyoperator.LabelOpenShiftAPIServer]; ok {
-			return true
-		} else if _, ok := v.GetLabels()[trivyoperator.LabelOpenShiftControllerManager]; ok {
-			return true
-		} else if _, ok := v.GetLabels()[trivyoperator.LabelOpenShiftScheduler]; ok {
-			return true
-		} else if _, ok := v.GetLabels()[trivyoperator.LabelOpenShiftEtcd]; ok {
-			return true
+		for _, label := range coreComponentLabels[v.GetNamespace()] {
+			if _, ok := v.GetLabels()[label]; ok {
+				return true
+			}
 		}
 		return false
 	case *corev1.Node:

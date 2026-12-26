@@ -431,6 +431,47 @@ var _ = Describe("Predicate", func() {
 			})
 		})
 
+		Context("Where pod has a core component label outside the component namespace", func() {
+			It("Should return false", func() {
+				for _, label := range []string{"component", "k8s-app", "apiserver", "kube-controller-manager", "scheduler", "etcd"} {
+					obj := &corev1.Pod{
+						ObjectMeta: metav1.ObjectMeta{
+							Namespace: "test-system",
+							Labels:    map[string]string{label: "kube-apiserver"},
+						},
+					}
+
+					Expect(instance.Create(event.CreateEvent{Object: obj})).To(BeFalse())
+					Expect(instance.Update(event.UpdateEvent{ObjectNew: obj})).To(BeFalse())
+					Expect(instance.Delete(event.DeleteEvent{Object: obj})).To(BeFalse())
+					Expect(instance.Generic(event.GenericEvent{Object: obj})).To(BeFalse())
+				}
+			})
+		})
+
+		Context("Where pod is OpenShift core component", func() {
+			It("Should return true", func() {
+				for namespace, label := range map[string]string{
+					"openshift-kube-apiserver":          "apiserver",
+					"openshift-kube-controller-manager": "kube-controller-manager",
+					"openshift-kube-scheduler":          "scheduler",
+					"openshift-etcd":                    "etcd",
+				} {
+					obj := &corev1.Pod{
+						ObjectMeta: metav1.ObjectMeta{
+							Namespace: namespace,
+							Labels:    map[string]string{label: "true"},
+						},
+					}
+
+					Expect(instance.Create(event.CreateEvent{Object: obj})).To(BeTrue())
+					Expect(instance.Update(event.UpdateEvent{ObjectNew: obj})).To(BeTrue())
+					Expect(instance.Delete(event.DeleteEvent{Object: obj})).To(BeTrue())
+					Expect(instance.Generic(event.GenericEvent{Object: obj})).To(BeTrue())
+				}
+			})
+		})
+
 		Context("Where pod is addon Component", func() {
 			It("Should return false", func() {
 				obj := &corev1.Pod{

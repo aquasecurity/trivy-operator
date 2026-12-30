@@ -592,6 +592,8 @@ func (c Config) setResourceLimit(configKey string, k8sResourceList *corev1.Resou
 	return nil
 }
 
+// GetDBRepository returns the repository to download the vulnerability database from. It may be a comma-separated list,
+// which Trivy tries in order.
 func (c Config) GetDBRepository() (string, error) {
 	return c.GetRequiredData(keyTrivyDBRepository)
 }

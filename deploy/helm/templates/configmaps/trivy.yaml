@@ -1,5 +1,20 @@
 {{- if eq .Values.trivyOperator.vulnerabilityReportsPlugin "Trivy" }}
 {{- if .Values.trivy.createConfig }}
+{{- $dbCredentials := or .Values.trivy.dbRepositoryUsername .Values.trivy.dbRepositoryPassword }}
+{{- $dbRepositories := include "trivy-operator.dbRepositories" (dict
+  "registry" .Values.trivy.dbRegistry
+  "repository" .Values.trivy.dbRepository
+  "fallbacks" .Values.trivy.dbRepositoryFallbacks
+  "credentials" $dbCredentials
+  "default" "mirror.gcr.io/aquasec/trivy-db"
+  "defaultFallback" "ghcr.io/aquasecurity/trivy-db") }}
+{{- $javaDbRepositories := include "trivy-operator.dbRepositories" (dict
+  "registry" .Values.trivy.javaDbRegistry
+  "repository" .Values.trivy.javaDbRepository
+  "fallbacks" .Values.trivy.javaDbRepositoryFallbacks
+  "credentials" $dbCredentials
+  "default" "mirror.gcr.io/aquasec/trivy-java-db"
+  "defaultFallback" "ghcr.io/aquasecurity/trivy-java-db") }}
 
 ---
 apiVersion: v1
@@ -48,8 +63,8 @@ data:
   trivy.includeDevDeps: {{ .Values.trivy.includeDevDeps | quote }}
   trivy.imageScanCacheDir: {{ .Values.trivy.imageScanCacheDir | quote }}
   trivy.filesystemScanCacheDir: {{ .Values.trivy.filesystemScanCacheDir | quote }}
-  trivy.dbRepository: "{{ .Values.trivy.dbRegistry }}/{{ .Values.trivy.dbRepository }}"
-  trivy.javaDbRepository: "{{ .Values.trivy.javaDbRegistry }}/{{ .Values.trivy.javaDbRepository }}"
+  trivy.dbRepository: {{ $dbRepositories | quote }}
+  trivy.javaDbRepository: {{ $javaDbRepositories | quote }}
   trivy.command: {{ .Values.trivy.command | quote }}
   trivy.sbomSources: {{ .Values.trivy.sbomSources | quote }}
   {{- with .Values.trivy.skipFiles }}
@@ -132,8 +147,8 @@ data:
   TRIVY_CACHE_DIR: "/home/scanner/.cache/trivy"
   TRIVY_DEBUG: {{ .Values.trivy.debug | quote }}
   TRIVY_SKIP_DB_UPDATE: "false"
-  TRIVY_DB_REPOSITORY: "{{ .Values.trivy.dbRegistry }}/{{ .Values.trivy.dbRepository }}"
-  TRIVY_JAVA_DB_REPOSITORY: "{{ .Values.trivy.javaDbRegistry }}/{{ .Values.trivy.javaDbRepository }}"
+  TRIVY_DB_REPOSITORY: {{ $dbRepositories | quote }}
+  TRIVY_JAVA_DB_REPOSITORY: {{ $javaDbRepositories | quote }}
   TRIVY_INSECURE: "{{ .Values.operator.builtInServerRegistryInsecure }}"
   {{- end }}
 {{- end }}

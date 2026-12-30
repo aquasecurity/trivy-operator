@@ -119,6 +119,7 @@ Keeps security report resources updated
 | serviceAccount.annotations | object | `{}` |  |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created. |
 | serviceAccount.name | string | `""` | name specifies the name of the k8s Service Account. If not set and create is true, a name is generated using the fullname template. |
+| serviceMonitor | object | `{"annotations":{},"enabled":false,"endpointAdditionalProperties":{},"honorLabels":true,"interval":null,"labels":{},"namespace":null}` | Prometheus ServiceMonitor configuration -- to install the trivy operator with the ServiceMonitor you must have Prometheus already installed and running. If you do not have Prometheus installed, enabling this will produce an error. |
 | serviceMonitor.annotations | object | `{}` | Additional annotations for the serviceMonitor |
 | serviceMonitor.enabled | bool | `false` | enabled determines whether a serviceMonitor should be deployed |
 | serviceMonitor.endpointAdditionalProperties | object | `{}` | EndpointAdditionalProperties allows setting additional properties on the endpoint such as relabelings, metricRelabelings etc. |
@@ -136,6 +137,7 @@ Keeps security report resources updated
 | trivy.createConfig | bool | `true` | createConfig indicates whether to create config objects |
 | trivy.dbRegistry | string | `"mirror.gcr.io"` |  |
 | trivy.dbRepository | string | `"aquasec/trivy-db"` |  |
+| trivy.dbRepositoryFallbacks | list | `nil` | Full names of the repositories Trivy tries, in order, when it cannot download the vulnerability database from dbRegistry/dbRepository. If not set, the default repository falls back to ghcr.io/aquasecurity/trivy-db, and a custom one, or one with credentials, has no fallback. Set it to [] to turn the fallback off. dbRepositoryUsername and dbRepositoryPassword are sent to every repository. |
 | trivy.dbRepositoryInsecure | string | `"false"` | The Flag to enable insecure connection for downloading trivy-db via proxy (air-gaped env)  |
 | trivy.dbRepositoryPassword | string | `nil` | The password for dbRepository authentication  |
 | trivy.dbRepositoryUsername | string | `nil` | The username for dbRepository authentication  |
@@ -159,6 +161,7 @@ Keeps security report resources updated
 | trivy.insecureRegistries | object | `{}` | The registry to which insecure connections are allowed. There can be multiple registries with different keys. |
 | trivy.javaDbRegistry | string | `"mirror.gcr.io"` | javaDbRegistry is the registry for the Java vulnerability database. |
 | trivy.javaDbRepository | string | `"aquasec/trivy-java-db"` |  |
+| trivy.javaDbRepositoryFallbacks | list | `nil` | Same as dbRepositoryFallbacks, for the Java vulnerability database. The default repository falls back to ghcr.io/aquasecurity/trivy-java-db. |
 | trivy.labels | object | `{}` | labels is the extra labels to be used for trivy server statefulset |
 | trivy.mode | string | `"Standalone"` | mode is the Trivy client mode. Either Standalone or ClientServer. Depending on the active mode other settings might be applicable or required. |
 | trivy.noProxy | string | `nil` | noProxy is a comma separated list of IPs and domain names that are not subject to proxy settings. |

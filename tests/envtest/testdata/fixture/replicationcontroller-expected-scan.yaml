@@ -131,7 +131,7 @@ spec:
             - image
             - --download-db-only
             - --db-repository
-            - mirror.gcr.io/aquasec/trivy-db
+            - mirror.gcr.io/aquasec/trivy-db,ghcr.io/aquasecurity/trivy-db
           command:
             - trivy
           env:

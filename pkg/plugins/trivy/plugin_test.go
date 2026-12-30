@@ -7803,6 +7803,50 @@ func TestGetInitContainers_ClientServerMode(t *testing.T) {
 	assert.True(t, hasPass, "Expected password env var for private java-db registry")
 }
 
+func TestGetInitContainers_DBRepositoryList(t *testing.T) {
+	const dbRepositories = "my-private-registry.io:5000/aquasec/trivy-db,my-second-registry.io/aquasec/trivy-db"
+
+	workloadSpec := &appsv1.ReplicaSet{
+		Spec: appsv1.ReplicaSetSpec{
+			Template: corev1.PodTemplateSpec{
+				Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "container1", Image: "busybox:1.34.1"}}},
+			},
+		},
+	}
+
+	fakeclient := fake.NewClientBuilder().WithObjects(
+		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "trivy-operator-trivy-config", Namespace: "trivyoperator-ns"}, Data: map[string]string{
+			"trivy.dbRepository":     dbRepositories,
+			"trivy.javaDbRepository": trivy.DefaultJavaDBRepository,
+			"trivy.repository":       "gcr.io/aquasec/trivy",
+			"trivy.tag":              "0.35.0",
+			"trivy.mode":             string(trivy.Standalone),
+			"trivy.command":          string(trivy.Image),
+		}},
+		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "trivy-operator-trivy-config", Namespace: "trivyoperator-ns"}, Data: map[string][]byte{
+			"trivy.dbRepositoryUsername": []byte("my-username"),
+			"trivy.dbRepositoryPassword": []byte("my-password"),
+		}},
+	).Build()
+
+	pluginContext := trivyoperator.NewPluginContext().
+		WithName(trivy.Plugin).
+		WithNamespace("trivyoperator-ns").
+		WithServiceAccountName("trivyoperator-sa").
+		WithClient(fakeclient).
+		Get()
+
+	resolver := kube.NewObjectResolver(fakeclient, &kube.CompatibleObjectMapper{})
+	instance := trivy.NewPlugin(fixedClock, ext.NewSimpleIDGenerator(), &resolver)
+	jobSpec, _, err := instance.GetScanJobSpec(pluginContext, workloadSpec, nil, nil, make(map[string]v1alpha1.SbomReportData))
+	require.NoError(t, err)
+	require.Len(t, jobSpec.InitContainers, 2)
+
+	// The login is for the first repository, the download gets the whole list
+	assert.Equal(t, []string{"registry", "login", "my-private-registry.io:5000"}, jobSpec.InitContainers[0].Args)
+	assert.Subset(t, jobSpec.InitContainers[1].Args, []string{"--db-repository", dbRepositories})
+}
+
 // Ensure that when using GCR service account credentials for multiple GCR images,
 // the operator adds the GCR volume and mount only once (early return), resulting
 // in fewer effective invocations of the helper.

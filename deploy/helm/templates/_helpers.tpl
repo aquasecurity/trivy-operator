@@ -72,6 +72,21 @@ Create the name of the service account to use.
 {{- end }}
 
 {{/*
+Comma-separated list of repositories to download a Trivy database from, in the order Trivy tries them.
+If no fallbacks are set, the default repository gets the fallback Trivy itself uses. A custom repository gets none,
+and neither does one with credentials, because Trivy sends them to every repository in the list.
+*/}}
+{{- define "trivy-operator.dbRepositories" -}}
+  {{- $repositories := list (printf "%s/%s" .registry .repository) }}
+  {{- if not (kindIs "invalid" .fallbacks) }}
+    {{- $repositories = concat $repositories .fallbacks }}
+  {{- else if and (eq (first $repositories) .default) (not .credentials) }}
+    {{- $repositories = append $repositories .defaultFallback }}
+  {{- end }}
+  {{- join "," $repositories }}
+{{- end }}
+
+{{/*
 Define the image registry to use if global values are set.
 */}}
 {{- define "global.imageRegistry" -}}

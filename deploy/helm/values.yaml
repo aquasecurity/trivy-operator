@@ -553,6 +553,12 @@ trivy:
   dbRegistry: "mirror.gcr.io"
   dbRepository: "aquasec/trivy-db"
 
+  # -- (list) Full names of the repositories Trivy tries, in order, when it cannot download the vulnerability database from dbRegistry/dbRepository.
+  # If not set, the default repository falls back to ghcr.io/aquasecurity/trivy-db, and a custom one, or one with credentials, has no fallback.
+  # Set it to [] to turn the fallback off. dbRepositoryUsername and dbRepositoryPassword are sent to every repository.
+  dbRepositoryFallbacks: ~
+  # dbRepositoryFallbacks: ["ghcr.io/aquasecurity/trivy-db"]
+
   # -- The username for dbRepository authentication
   #
   dbRepositoryUsername: ~
@@ -564,6 +570,9 @@ trivy:
   # -- javaDbRegistry is the registry for the Java vulnerability database.
   javaDbRegistry: "mirror.gcr.io"
   javaDbRepository: "aquasec/trivy-java-db"
+
+  # -- (list) Same as dbRepositoryFallbacks, for the Java vulnerability database. The default repository falls back to ghcr.io/aquasecurity/trivy-java-db.
+  javaDbRepositoryFallbacks: ~
 
   # -- The Flag to enable insecure connection for downloading trivy-db via proxy (air-gaped env)
   #

@@ -34,8 +34,8 @@ const (
 
 const (
 	DefaultImageRepository  = "mirror.gcr.io/aquasec/trivy"
-	DefaultDBRepository     = "mirror.gcr.io/aquasec/trivy-db"
-	DefaultJavaDBRepository = "mirror.gcr.io/aquasec/trivy-java-db"
+	DefaultDBRepository     = "mirror.gcr.io/aquasec/trivy-db,ghcr.io/aquasecurity/trivy-db"
+	DefaultJavaDBRepository = "mirror.gcr.io/aquasec/trivy-java-db,ghcr.io/aquasecurity/trivy-java-db"
 	DefaultSeverity         = "UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL"
 )
 

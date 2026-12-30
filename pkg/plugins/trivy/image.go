@@ -169,6 +169,8 @@ func GetPodSpecForImageScan(ctx trivyoperator.PluginContext,
 			return corev1.PodSpec{}, nil, err
 		}
 
+		// The credentials are for the first repository, the others are fallbacks.
+		dbRepository, _, _ = strings.Cut(dbRepository, ",")
 		javaDbRegistry, err := containerimage.ParseReference(dbRepository)
 		if err != nil {
 			return corev1.PodSpec{}, nil, fmt.Errorf("failed to parse db registry image: %w", err)

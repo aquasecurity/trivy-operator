@@ -42,6 +42,9 @@ import (
 	. "github.com/onsi/gomega"
 )
 
+// excludedNamespace is the namespace that the operator under test must ignore.
+const excludedNamespace = "excluded-namespace"
+
 var (
 	cfg       *rest.Config
 	k8sClient client.Client // You'll be using this client in your tests.
@@ -115,7 +118,7 @@ var _ = BeforeSuite(func() {
 
 	config := etc.Config{
 		Namespace:                     "default",
-		TargetNamespaces:              "default",
+		ExcludeNamespaces:             excludedNamespace, // only applies in the AllNamespaces install mode
 		VulnerabilityScannerEnabled:   true,
 		ExposedSecretScannerEnabled:   true,
 		ConcurrentScanJobsLimit:       10,

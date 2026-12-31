@@ -99,7 +99,7 @@ func (r *ResourceController) SetupWithManager(mgr ctrl.Manager) error {
 		}
 		resourceBuilder := r.buildControlMgr(mgr, resource, installModePredicate)
 		if r.Config.InfraAssessmentScannerEnabled {
-			resourceBuilder.Owns(&v1alpha1.InfraAssessmentReport{})
+			resourceBuilder.Owns(&v1alpha1.InfraAssessmentReport{}, builder.WithPredicates(installModePredicate))
 		}
 		if err = resourceBuilder.Complete(r.reconcileResource(resource.Kind)); err != nil {
 			return fmt.Errorf("constructing controller for %s: %w", resource.Kind, err)
@@ -159,7 +159,9 @@ func (r *ResourceController) buildControlMgr(mgr ctrl.Manager, configResource ku
 			predicate.Not(predicate.ManagedByKubeEnforcer),
 			installModePredicate,
 		)).
-		Owns(configResource.OwnsObject)
+		// A report is always in the namespace of its owner, so an event on a report
+		// must not queue an owner that the For predicate would have filtered out.
+		Owns(configResource.OwnsObject, builder.WithPredicates(installModePredicate))
 }
 
 func (r *ResourceController) reconcileResource(resourceKind kube.Kind) reconcile.Func {

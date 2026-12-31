@@ -9,11 +9,11 @@ The latter use case can be fulfilled by using a SOAR tool [Postee](https://githu
 You can enable the Webhook integration as follows:
 
 1. Required: Set `OPERATOR_WEBHOOK_BROADCAST_URL` to the webhook endpoint you'd like to send the reports to.
-2. Optional: Set `OPERATOR_WEBHOOK_BROADCAST_TIMEOUT` to a time limit that suites your use case. Default is `30s`.
+2. Optional: Set `OPERATOR_WEBHOOK_BROADCAST_TIMEOUT` to a time limit that suits your use case. Default is `30s`.
 3. Optional: Set `OPERATOR_SEND_DELETED_REPORTS` to `true` to send webhook notifications when reports are deleted. Default is `false`.
-4. Optional: Set `OPERATOR_WEBHOOK_BROADCAST_CUSTOM_HEADERS` to comma seperated `key:value` to send webhook notifications with custom headers. Default is ``
+4. Optional: Set `OPERATOR_WEBHOOK_BROADCAST_CUSTOM_HEADERS` to comma separated `key:value` to send webhook notifications with custom headers. Default is ``
 
-The Webhook integration support the following reports types:
+The Webhook integration supports the following report types:
 
 - `vulnerabilityreport`
 - `exposedsecretreport`
